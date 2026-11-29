@@ -52,4 +52,20 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 	int update_status_until(@Param("from") OrderStatus from,
 			@Param("to") OrderStatus to,
 			@Param("lastDeliveryDate") LocalDate lastDeliveryDate);
+
+    // 자기 자신 제외 조건 없음, 새 주문용
+    @Query("""
+		select o from Order o
+		where o.email = :email
+		  and o.deliveryDate = :deliveryDate
+		  and trim(o.address) = :address
+		  and o.status = :status
+		order by o.orderedAt asc
+		""")
+    List<Order> find_merge_targets_when_new_order(
+           @Param("email") String email,
+           @Param("deliveryDate") LocalDate deliveryDate,
+           @Param("address") String address,
+           @Param("status") OrderStatus status);
+
 }
