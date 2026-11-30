@@ -1,0 +1,93 @@
+/* 관리자 주문 화면: 검색 조건, 주문 상태 표시 (표는 product.css의 .admin-table을 같이 쓴다) */
+
+/* ===== 검색 조건 ===== */
+.order-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-end;
+  margin-bottom: var(--space-6);
+}
+
+.order-filter .field {
+  flex: 1 1 180px;
+}
+
+.order-filter__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* ===== 주문 상태 (기본 모양은 .status-badge) ===== */
+.status-badge--ordered {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.status-badge--cancelled {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+/* ===== 주문 상세 창 ===== */
+.order-detail {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-5);
+}
+
+.order-detail dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.order-detail dd {
+  margin: 0;
+}
+
+.order-detail__items .order-detail__table {
+  min-width: 0;
+}
+
+.order-detail__total {
+  margin: var(--space-4) 0 0;
+  text-align: right;
+}
+
+/* ===== 처리 결과 안내 (취소·삭제·수정 후) ===== */
+.admin-orders__message {
+  margin-bottom: var(--space-4);
+}
+
+/* ===== 주문 수정 창 ===== */
+.order-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.order-form__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.order-form__item-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.order-form__item-row > .field:first-child {
+  flex: 1 1 220px;
+}
+
+.order-form__item-row > .field:nth-child(2) {
+  flex: 0 0 96px;
+}
