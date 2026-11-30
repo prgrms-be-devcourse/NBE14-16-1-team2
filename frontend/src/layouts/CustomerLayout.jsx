@@ -23,7 +23,7 @@ function CustomerLayout() {
           <Link to="/customer" className="site-logo">
             {/* 파비콘과 같은 커피콩 아이콘. 옆 글자가 이름을 알려 주므로 alt는 비워 둔다 */}
             <img className="site-logo__icon" src="/favicon.svg" alt="" width="28" height="28" />
-            카페 원두 주문
+            Null 위한 Coffee
           </Link>
           <nav aria-label="주요 메뉴">
             <ul className="site-nav">
@@ -48,7 +48,7 @@ function CustomerLayout() {
       <footer className="site-footer">
         <div className="container site-footer__inner">
           <div className="site-footer__intro">
-            <p className="site-footer__brand">카페 원두 주문</p>
+            <p className="site-footer__brand">Null 위한 Coffee</p>
             <p className="site-footer__text">회원가입 없이 이메일로 원두를 주문할 수 있습니다.</p>
           </div>
           <div>
@@ -71,7 +71,7 @@ function CustomerLayout() {
           </div>
         </div>
         <div className="site-footer__bottom">
-          <p className="container">© 2026 카페 원두 주문 · NBE14-16-1 team2</p>
+          <p className="container">© 2026 Null 위한 Coffee · Team NullNull</p>
         </div>
       </footer>
     </div>

@@ -32,7 +32,7 @@ function AdminLayout() {
       <header className="admin-header">
         <div className="admin-header__inner">
           <Link to="/admin/products" className="admin-header__logo">
-            카페 원두 주문 <span className="admin-header__badge">관리자</span>
+            Null 위한 Coffee <span className="admin-header__badge">관리자</span>
           </Link>
           <div className="admin-header__actions">
             <Link to="/customer" className="admin-header__link">
