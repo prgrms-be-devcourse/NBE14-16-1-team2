@@ -72,7 +72,17 @@ function CustomerPage() {
       ...formValues,
       items: cartItems.map((item) => ({ productId: item.productId, quantity: item.quantity })),
     }
-    const createdOrder = await create_order(orderRequest)
+    let createdOrder
+    try {
+      createdOrder = await create_order(orderRequest)
+    } catch (error) {
+      // 담아 둔 사이에 관리자가 상품을 삭제한 경우: 서버 문구(productId=…) 대신 고객용 안내로 바꾸고 목록을 새로 불러온다
+      if (error?.code === 'PRODUCT_NOT_FOUND') {
+        reload()
+        throw new Error('장바구니에 판매가 끝난 원두가 있습니다. 해당 상품을 장바구니에서 삭제한 뒤 다시 주문해 주세요.')
+      }
+      throw error
+    }
     setOrderResult(createdOrder)
     setCartItems([]) // 주문이 끝났으니 장바구니를 비운다
   }
@@ -113,15 +123,20 @@ function CustomerPage() {
   return (
     <section>
       <PageHeader title="원두 상품" description="원하는 원두를 골라 이메일과 배송지만 입력하면 주문할 수 있습니다." />
-      {render_content()}
-      {orderResult && <OrderResult order={orderResult} onClose={() => setOrderResult(null)} />}
-      <CartPanel
-        cartItems={cartItems}
-        onIncrease={handle_increase}
-        onDecrease={handle_decrease}
-        onRemove={handle_remove}
-      />
-      <CustomerOrderForm isCartEmpty={cartItems.length === 0} onSubmitOrder={handle_submit_order} />
+      {/* 2단 배치: 왼쪽 상품 목록, 오른쪽 주문 결과·장바구니·주문 폼 (좁은 화면에서는 세로) */}
+      <div className="customer-shop">
+        <div className="customer-shop__products">{render_content()}</div>
+        <div className="customer-shop__sidebar">
+          {orderResult && <OrderResult order={orderResult} onClose={() => setOrderResult(null)} />}
+          <CartPanel
+            cartItems={cartItems}
+            onIncrease={handle_increase}
+            onDecrease={handle_decrease}
+            onRemove={handle_remove}
+          />
+          <CustomerOrderForm isCartEmpty={cartItems.length === 0} onSubmitOrder={handle_submit_order} />
+        </div>
+      </div>
     </section>
   )
 }

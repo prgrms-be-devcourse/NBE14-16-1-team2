@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Button } from '../common/index.js'
 import { format_price } from '../../api/productApi.js'
 
@@ -20,9 +21,21 @@ function format_delivery_date(deliveryDate) {
  */
 function OrderResult({ order, onClose }) {
   const title = order.merged ? '기존 주문에 합쳐졌습니다' : '주문이 완료되었습니다'
+  const resultRef = useRef(null)
+
+  // 새 결과가 나오면 안내로 포커스를 옮긴다. 모바일에서는 주문 폼 아래에 있다가 위의 결과로 화면이 이동한다.
+  useEffect(() => {
+    resultRef.current?.focus()
+  }, [order])
 
   return (
-    <section className="order-result" role="status" aria-labelledby="order-result-title">
+    <section
+      ref={resultRef}
+      className="order-result"
+      role="status"
+      aria-labelledby="order-result-title"
+      tabIndex={-1}
+    >
       <h2 id="order-result-title" className="order-result__title">
         {title}
       </h2>
