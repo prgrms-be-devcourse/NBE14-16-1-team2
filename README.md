@@ -111,8 +111,9 @@ ORDERED ──(매일 14:30, 배송 예정일이 오늘 이하인 주문)──�
 |---|---|
 | 원두 상품 목록·상세 조회 (삭제 상품 제외) | ✅ |
 | 원두 상품 목록 화면 (React `/customer`, 상품 카드) | 🟨 |
-| 이메일·주소·우편번호로 주문 생성 | ⬜ |
-| 배송 그룹 계산(오후 2시 기준)과 주문 병합 | ⬜ |
+| 이메일·주소·우편번호로 주문 생성 (`POST /api/orders`) | ✅ (PR #20) |
+| 배송 그룹 계산(오후 2시 기준)과 주문 병합 | ✅ (PR #20, #19) |
+| 장바구니·주문 화면 (React `/customer`, 담기·수량 변경·주문 폼·주문 결과) | 🟨 장바구니 PR #24, 주문 폼·결과는 리뷰 전 (`feature/order-create-front`) |
 
 ### 관리자 기능
 
@@ -315,7 +316,7 @@ flowchart LR
 ### 7-1. 전체 API
 
 API 명세 기준 관리자 인증 1개, 상품 7개, 주문 6개입니다. **관리자 로그인 1개와 상품 7개(PR #11, #16)를 구현했습니다. 주문은 아래 표의 구현 상태를 참고하세요.**
-상품 API의 요청·응답 필드는 ERD 기준으로 정해 구현했습니다 ([7-6](#7-6-상품-api), 팀 확인 필요). 주문 API의 요청·응답 필드는 명세가 완성되지 않아 **미확정**입니다. ([14-2. 명세 보완 필요 사항](#14-2-명세-보완-필요-사항) 참고)
+상품 API의 요청·응답 필드는 ERD 기준으로 정해 구현했습니다 ([7-6](#7-6-상품-api), 팀 확인 필요). 주문 생성 API는 `POST /api/orders`로 구현했습니다 ([7-7](#7-7-주문-생성-api)). 그 밖의 주문 API 요청·응답 필드는 명세가 완성되지 않아 **미확정**입니다. ([14-2. 명세 보완 필요 사항](#14-2-명세-보완-필요-사항) 참고)
 
 | 구분 | 기능 | 사용자 | Method | URL | 성공 코드 | 설명 | 구현 상태 | 상세 명세 링크 |
 |---|---|---|---|---|---|---|---|---|
@@ -327,7 +328,7 @@ API 명세 기준 관리자 인증 1개, 상품 7개, 주문 6개입니다. **�
 | 상품 | 상품 삭제 | 관리자 | `DELETE` | `/api/admin/products/{productId}` | 204 | 실제 삭제 대신 `is_deleted` 플래그 수정. 없거나 이미 삭제된 상품은 404 | ✅ 완료 (PR #11) | — |
 | 상품 | 관리자용 상품 목록 | 관리자 | `GET` | `/api/admin/products` | 200 | 관리자 상품 관리 화면용. 삭제 상품 포함, `isDeleted` 표시 | ✅ 완료 (PR #16) | — |
 | 상품 | 관리자용 상품 상세 | 관리자 | `GET` | `/api/admin/products/{productId}` | 200 | 관리자 상세 화면용. 삭제 상품도 조회 | ✅ 완료 (PR #16) | — |
-| 주문 | 주문 생성 | 고객 | `GET` ⚠️ | `/api/orders` | 201 | 장바구니에서 주문 생성 · **Method 확인 필요** · 요청·응답 미확정 | ⬜ 미구현 | — |
+| 주문 | 주문 생성 | 고객 | `POST` | `/api/orders` | 201 | 장바구니에서 주문 생성. 같은 이메일·배송일·주소의 ORDERED 주문이 있으면 병합(`merged: true`) ([7-7](#7-7-주문-생성-api)) | ✅ 완료 (PR #20) | — |
 | 주문 | 주문 목록 조회 | 관리자 | `GET` | `/api/admin/orders` | 200 | 관리자 주문 목록 (최신순, 10개씩 페이지. 필터: status, email·address 일부, deliveryDateFrom~To. 응답 { content, page, size, totalElements, totalPages }) | 🟨 구현·테스트 통과 | — |
 | 주문 | 주문 상세 조회 | 관리자 | `GET` | `/api/admin/orders/{orderId}` | 200 | 관리자 주문 1건 조회 | 🟨 구현·테스트 통과 | — |
 | 주문 | 주문 수정 | 관리자 | `PUT` | `/api/admin/orders/{orderId}` | 200 | 주소·우편번호·상품 목록 교체, ORDERED만, 같은 주소면 병합 | 🟨 구현·테스트 통과 | — |
@@ -700,6 +701,70 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 - 등록·수정·삭제 후에는 목록을 서버에서 다시 불러옵니다. 관리자 요청이 401이면 `request_admin`이 로그인 화면으로 보냅니다.
 - 작은 화면에서는 관리자 표만 가로로 스크롤되고 페이지 폭은 넘치지 않습니다.
 
+### 7-7. 주문 생성 API
+
+> 백엔드는 PR #20(주소 앞뒤 공백 무시는 PR #19)으로 `dev`에 머지됐습니다. 고객 주문 화면은 아래 [주문 화면 (React)](#주문-화면-react)를 참고하세요.
+
+구현 위치: `backend/src/main/java/com/cafe/beanorder/order/` (`OrderController`, `OrderService`, `DeliveryDateCalculator`, `OrderCreateRequest`, `OrderCreateResponse`)
+
+#### 요청 (`POST /api/orders`, 인증 없음)
+
+| 필드 | 타입 | 필수 | 검증 |
+|---|---|---|---|
+| `email` | string | O | 공백 불가, 이메일 형식, 255자 이하 |
+| `address` | string | O | 공백 불가, 255자 이하 |
+| `zipcode` | string | O | 숫자 5자리 (`\d{5}`) |
+| `items` | array | O | 1개 이상. 각 항목 `{ productId: number(필수), quantity: number(1 이상) }` |
+
+```json
+{"email":"customer@example.com","address":"서울시 강남구 테헤란로 1","zipcode":"06234","items":[{"productId":1,"quantity":2}]}
+```
+
+#### 처리 규칙
+
+- 배송 예정일: 주문 시각이 오후 2시 **전이면 당일, 이후면 다음 날** (`DeliveryDateCalculator`)
+- 같은 요청 안에 같은 상품이 여러 번 있으면 수량을 합칩니다.
+- 같은 이메일 + 배송 예정일 + 주소(앞뒤 공백 제거 후 비교) + `ORDERED` 상태인 주문이 있으면 **기존 주문에 병합**합니다. 같은 상품은 수량을 더하고, 우편번호는 비교하지 않습니다. ([2-2](#2-2-배송-그룹과-주문-병합))
+- 응답 금액은 주문 당시 단가(`orderPrice`) 기준입니다.
+
+#### 응답 (201)
+
+| 필드 | 설명 |
+|---|---|
+| `orderId`, `email`, `address`, `zipcode`, `status` | 주문 정보 (병합 시 기존 주문 기준) |
+| `orderedAt` | 주문 시각 (ISO-8601 `LocalDateTime`, Asia/Seoul) |
+| `deliveryDate` | 배송 예정일 (`yyyy-MM-dd`) |
+| `merged` | 기존 주문에 병합됐으면 `true` |
+| `totalPrice` | 주문 전체 금액 (병합 시 합쳐진 주문 전체) |
+| `items` | `[{ orderItemId, productId, productName, quantity, orderPrice }]` |
+
+#### 오류
+
+| 상황 | HTTP 상태 | 코드 |
+|---|---|---|
+| 요청 값 검증 실패 (빈 값, 이메일 형식, 우편번호 형식, 빈 `items`, 수량 0 이하), 잘못된 JSON | 400 | `INVALID_INPUT` |
+| 없거나 삭제된 상품 | 404 | `PRODUCT_NOT_FOUND` |
+
+#### 주문 화면 (React)
+
+> 🟨 장바구니는 PR #24로 머지, 주문 폼·주문 결과·화면 스타일은 리뷰 전 (`feature/order-create-front`).
+
+| 화면 | 사용 API | 내용 |
+|---|---|---|
+| `/customer` 원두 상품·주문 | `GET /api/products`, `POST /api/orders` | 왼쪽 상품 카드 목록, 오른쪽 장바구니·주문 폼(좁은 화면에서는 세로 배치). 담기 → 수량 변경·삭제 → 이메일·주소·우편번호 입력 → 주문 → 결과 안내(병합 시 별도 안내) |
+
+| 파일 | 역할 |
+|---|---|
+| `src/api/customerApi.js` | 주문 생성 호출 (`create_order`) |
+| `src/pages/CustomerPage.jsx` | 장바구니 state(담기·수량 증감·삭제), 장바구니를 주문 `items`로 바꿔 주문 요청, 성공 시 결과 표시·장바구니 비우기 |
+| `src/components/order/CartPanel.jsx` | 장바구니 목록·수량 버튼·줄 금액·합계 (state 없이 props로 표시) |
+| `src/components/order/CustomerOrderForm.jsx` | 이메일·주소·우편번호 입력과 검증(서버 규칙과 같게), 제출 중 중복 방지, 서버 오류 문구 표시 |
+| `src/components/order/OrderResult.jsx` | 주문 번호·배송 예정일·배송지·상품·총액 안내, `merged` 시 병합 안내 |
+| `src/styles/checkout.css` | 2단 배치·장바구니·주문 폼·결과 스타일 (`index.css`에서 import). 관리자 주문 화면의 `.order-form`과 겹치지 않게 `cart-*`·`checkout-*`·`order-result-*` 사용 |
+
+- 장바구니는 새로고침하면 비워집니다 (서버·브라우저 저장소에 보관하지 않음).
+- 주문 중 상품이 삭제돼 404가 오면 고객용 안내로 바꿔 보여 주고 상품 목록을 다시 불러옵니다.
+
 ---
 
 ## 8. 실제 프로젝트 구조
@@ -750,7 +815,8 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │       ├── api/
 │       │   ├── apiClient.js                        # 공통 요청 request_api, ApiError (VITE_API_BASE_URL)
 │       │   ├── adminApi.js                         # login_admin, 관리자 요청 request_admin (Bearer 토큰·401 처리)
-│       │   └── productApi.js                       # 상품 API 호출, 원산지 선택지·가격 표시
+│       │   ├── productApi.js                       # 상품 API 호출, 원산지 선택지·가격 표시
+│       │   └── customerApi.js                      # 고객 주문 생성 create_order (POST /api/orders)
 │       ├── auth/
 │       │   ├── adminTokenStorage.js                # 관리자 토큰 저장·조회·삭제 (sessionStorage)
 │       │   ├── AdminAuthProvider.jsx / adminAuthContext.js  # 인증 상태, useAdminAuth()
@@ -762,7 +828,8 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │       │   ├── base.css                            # 기본 요소·포커스·.container
 │       │   ├── layout.css                          # 고객·관리자 레이아웃
 │       │   ├── components.css                      # 공통 UI 컴포넌트
-│       │   └── product.css                         # 상품 카드·관리자 상품 표·폼
+│       │   ├── product.css                         # 상품 카드·관리자 상품 표·폼
+│       │   └── checkout.css                        # 고객 2단 배치·장바구니·주문 폼·주문 결과
 │       ├── layouts/
 │       │   ├── CustomerLayout.jsx                  # 고객: 공지 바·헤더·본문·푸터
 │       │   └── AdminLayout.jsx                     # 관리자: 헤더(로그아웃)·메뉴(활성 표시)·본문
@@ -775,8 +842,12 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │       │   ├── ProductCard.jsx                     # 고객 상품 카드
 │       │   ├── ProductFormModal.jsx                # 관리자 등록·수정 모달
 │       │   └── useProductList.js                   # 상품 목록 불러오기 훅
+│       ├── components/order/                       # 주문 화면 (고객 주문 부분)
+│       │   ├── CartPanel.jsx                       # 장바구니 목록·수량·합계
+│       │   ├── CustomerOrderForm.jsx               # 고객 주문 폼 (이메일·주소·우편번호 검증)
+│       │   └── OrderResult.jsx                     # 주문 완료·병합 안내
 │       └── pages/
-│           ├── CustomerPage.jsx                    # /customer (원두 상품 목록)
+│           ├── CustomerPage.jsx                    # /customer (원두 상품 목록·장바구니·주문)
 │           ├── NotFoundPage.jsx                    # 404
 │           ├── admin/
 │           │   ├── AdminLoginPage.jsx              # /admin/login (헤더·메뉴 없는 단독 화면)
@@ -1042,6 +1113,21 @@ test 프로필 H2 인메모리 DB와 `EntityManager`로 검증했습니다. 물�
 | 관리자 삭제 | 확인 창 → 삭제 안내, 표에 "삭제됨"·"변경 불가" 표시, 같은 상품이 고객 화면에서 사라짐 |
 | 모바일 375px | 고객·관리자 화면 모두 페이지 가로 스크롤 없음, 관리자 표만 가로 스크롤 |
 
+### 주문 화면 검증 결과 (`feature/order-create-front`, 2026-11-30, macOS)
+
+백엔드는 local 프로필, 프론트는 `npm run dev`로 실행해 브라우저에서 확인했습니다. 프론트에는 자동 테스트 도구가 없습니다.
+
+| 항목 | 결과 |
+|---|---|
+| `npm run lint` | 경고 0 |
+| `npm run build` | 성공 |
+| 장바구니 | 담기 → 1줄·수량 1, 같은 상품 다시 담기 → 수량 2(줄 추가 없음), 수량 1에서 − 비활성화, 삭제·합계 갱신, 모두 삭제 시 빈 안내 |
+| 주문 폼 검증 | 빈 장바구니면 주문하기 비활성화. 빈 값·이메일 형식·공백만·우편번호 5자리 오류를 서버로 보내기 전에 표시, Enter로 제출 |
+| 주문 생성 | `POST /api/orders` 201, 15시대 주문 → 배송 예정일 다음 날(12월 1일), 결과 안내 후 장바구니·입력칸 초기화 |
+| 주문 병합 | 같은 이메일 + 앞뒤 공백 붙인 같은 주소로 재주문 → "기존 주문에 합쳐졌습니다", 같은 주문 번호·상품 합산 |
+| 서버 오류 | API 직접 호출로 400 `INVALID_INPUT`·404 `PRODUCT_NOT_FOUND` 응답 확인. 화면 표시는 브라우저에서 `fetch`를 임시로 바꿔 404·연결 실패를 흉내 내 확인 (오류 문구 표시, 장바구니·입력값 유지) |
+| 모바일 375px | 상품 → 장바구니 → 주문 폼 세로 배치, 페이지 가로 스크롤 없음, 주문 후 결과 안내로 포커스·화면 이동 |
+
 ---
 
 ## 14. 남은 결정 사항
@@ -1074,8 +1160,8 @@ test 프로필 H2 인메모리 DB와 `EntityManager`로 검증했습니다. 물�
 
 | 항목 | 현재 문서 내용 | 문제 | 제안 | 확정 여부 |
 |---|---|---|---|---|
-| 주문 생성 Method | `GET /api/orders` → 201 | `GET`은 조회용이라 주문 저장에 맞지 않고, 201과도 어긋남 | `POST /api/orders` + 201 | 미확정 (확인 필요) |
-| 장바구니 설명 | 주문 생성 항목에 장바구니 이동·프론트 state 보관 설명 | 화면 이동(React 라우팅)과 주문 생성 API가 한 항목에 섞여 있음 | 장바구니는 프론트 라우팅·state, API는 주문 저장만 담당 | 미확정 |
+| 주문 생성 Method | `GET /api/orders` → 201 | `GET`은 조회용이라 주문 저장에 맞지 않고, 201과도 어긋남 | `POST /api/orders` + 201 | `POST` + 201로 구현 (PR #20, [7-7](#7-7-주문-생성-api)), 노션 수정은 미반영 |
+| 장바구니 설명 | 주문 생성 항목에 장바구니 이동·프론트 state 보관 설명 | 화면 이동(React 라우팅)과 주문 생성 API가 한 항목에 섞여 있음 | 장바구니는 프론트 라우팅·state, API는 주문 저장만 담당 | 제안대로 구현 (장바구니는 `/customer` 페이지 state, [7-7](#7-7-주문-생성-api)), 노션 수정은 미반영 |
 | 상품 목록 조회 예시 | `userId`, `grade`, `attendanceItems` 등 출결 템플릿 예시 | 예시 전체가 카페 상품과 무관한 템플릿 잔존 | ERD 기준 상품 필드(`productId`, `productName`, `price`, `origin` 등)로 교체 | 코드는 ERD 기준으로 구현 ([7-6](#7-6-상품-api)), 노션 수정은 미반영 |
 | 상품 상세·등록·수정·삭제 | 요청·응답 필드 표가 비어 있음 | 계약이 정해지지 않음 | ERD 기준 필드로 작성 | 코드는 ERD 기준으로 구현 ([7-6](#7-6-상품-api)), 팀 확인 필요 |
 | 관리자용 상품 목록·상세 | 팀 표에 추가됨 (`GET /api/admin/products`, `/{productId}`) | 이전 API 목록(상품 5개)에 없었음 | 상품 7개로 목록 갱신 | 목록에 반영, 구현 완료 (PR #16) |

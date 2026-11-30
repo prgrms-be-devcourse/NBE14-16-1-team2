@@ -21,6 +21,8 @@ function CustomerLayout() {
       <header className="site-header">
         <div className="container site-header__inner">
           <Link to="/customer" className="site-logo">
+            {/* 파비콘과 같은 커피콩 아이콘. 옆 글자가 이름을 알려 주므로 alt는 비워 둔다 */}
+            <img className="site-logo__icon" src="/favicon.svg" alt="" width="28" height="28" />
             카페 원두 주문
           </Link>
           <nav aria-label="주요 메뉴">
