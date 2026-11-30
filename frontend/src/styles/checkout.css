@@ -1,0 +1,201 @@
+/*
+ * 고객 화면: 상품 목록 옆 장바구니 · 주문 폼 · 주문 결과 (Figma "Cart 2", "Checkout - Address")
+ * - 관리자 주문 화면(order.css의 .order-form 등)과 겹치지 않도록 cart-*, checkout-*, order-result-* 이름을 쓴다.
+ * - 색·간격·글씨는 tokens.css 변수만 사용한다.
+ */
+
+/* ===== 2단 배치: 왼쪽 상품 목록, 오른쪽 장바구니·주문 ===== */
+.customer-shop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.customer-shop__sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+@media (max-width: 960px) {
+  /* 좁은 화면: 상품 → 장바구니 → 주문 폼 순서로 세로 배치 */
+  .customer-shop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 사이드바 상자 공통 (장바구니·주문 폼·주문 결과) */
+.cart-panel,
+.checkout-form,
+.order-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.cart-panel__title,
+.checkout-form__title,
+.order-result__title {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border-strong);
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--letter-spacing-tight);
+}
+
+/* ===== 장바구니 ===== */
+.cart-panel__count {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-ui);
+}
+
+/* 상자 안의 빈 장바구니 안내는 테두리 없이 (상자가 겹쳐 보이지 않게) */
+.cart-panel .state {
+  padding: var(--space-4) 0;
+  border: 0;
+  background: none;
+}
+
+.cart-panel__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 한 줄: [상품명 ......... 줄 금액] / [− 수량 + ......... 삭제] */
+.cart-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name price'
+    'quantity remove';
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cart-item:first-child {
+  padding-top: 0;
+}
+
+.cart-item__name {
+  grid-area: name;
+  font-weight: var(--font-weight-ui);
+}
+
+.cart-item__price {
+  grid-area: price;
+  font-weight: var(--font-weight-heading);
+  white-space: nowrap;
+}
+
+.cart-item__quantity {
+  display: flex;
+  grid-area: quantity;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* 수량 −/+ 버튼은 정사각형으로 작게 */
+.cart-item__quantity .btn {
+  width: var(--control-height);
+  min-width: 0;
+  padding: 0;
+}
+
+.cart-item__quantity-value {
+  min-width: 2ch;
+  font-weight: var(--font-weight-ui);
+  text-align: center;
+}
+
+.cart-item__remove {
+  grid-area: remove;
+  justify-self: end;
+}
+
+.cart-panel__total,
+.order-result__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-weight: var(--font-weight-ui);
+}
+
+.cart-panel__total strong,
+.order-result__total strong {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-heading);
+}
+
+/* ===== 주문 폼 ===== */
+.checkout-form__submit {
+  width: 100%;
+}
+
+/* ===== 주문 결과 ===== */
+.order-result {
+  border-color: var(--color-border-strong);
+  border-width: 2px;
+  scroll-margin-top: var(--space-5);
+}
+
+/* 주문 직후 코드로 옮긴 포커스는 테두리가 이미 강조돼 있어서 별도 포커스 링을 그리지 않는다 */
+.order-result:focus {
+  outline: none;
+}
+
+.order-result__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.order-result__summary > div {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.order-result__summary dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.order-result__summary dd {
+  margin: 0;
+  font-weight: var(--font-weight-ui);
+}
+
+.order-result__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.order-result__item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.order-result__item > span:last-child {
+  white-space: nowrap;
+}
