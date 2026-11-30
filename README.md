@@ -2,8 +2,8 @@
 
 회원가입 없이 이메일만으로 원두를 주문하고, 관리자가 상품과 주문·배송 상태를 관리하는 웹 서비스입니다.
 
-> **현재 단계: 환경 세팅 완료 (초기 환경 구성, 공통 응답·예외 처리·CORS, 공통 엔티티) + 관리자 인증 백엔드 구현 (`feature/admin-auth`, 리뷰 전) + 상품 API 5개 머지 (PR #11) + 관리자용 상품 목록·상세 조회 구현 (`feature/admin-product-query`, 리뷰 전)**
-> 이 문서의 비즈니스 규칙·ERD·API 목록은 **후속 개발 기준**입니다. 상품 API 5개는 머지됐고(PR #11), 관리자용 상품 목록·상세 조회는 구현(리뷰 전)했으며, 주문 업무 API는 아직 구현되지 않았습니다.
+> **현재 단계: 환경 세팅 완료 (초기 환경 구성, 공통 응답·예외 처리·CORS, 공통 엔티티) + 관리자 인증 백엔드 구현 (`feature/admin-auth`, 리뷰 전) + 상품 API 7개 머지 (PR #11, #16) + 고객·관리자 상품 화면 구현 (`feature/product-ui`, 리뷰 전)**
+> 이 문서의 비즈니스 규칙·ERD·API 목록은 **후속 개발 기준**입니다. 상품 API 7개는 머지됐고(PR #11, #16), 고객·관리자 상품 화면은 구현(리뷰 전)했으며, 주문 업무 API는 아직 구현되지 않았습니다.
 > 지금까지 구현된 것은 [3. 주요 기능과 구현 현황](#3-주요-기능과-구현-현황)에서 ✅로 표시한 항목뿐입니다.
 
 ## 📌 목차
@@ -110,6 +110,7 @@ ORDERED ──(매일 14:30, 배송 예정일이 오늘 이하인 주문)──�
 | 기능 | 상태 |
 |---|---|
 | 원두 상품 목록·상세 조회 (삭제 상품 제외) | ✅ |
+| 원두 상품 목록 화면 (React `/customer`, 상품 카드) | 🟨 |
 | 이메일·주소·우편번호로 주문 생성 | ⬜ |
 | 배송 그룹 계산(오후 2시 기준)과 주문 병합 | ⬜ |
 
@@ -118,8 +119,9 @@ ORDERED ──(매일 14:30, 배송 예정일이 오늘 이하인 주문)──�
 | 기능 | 상태 |
 |---|---|
 | 상품 등록·수정·논리 삭제 | ✅ |
-| 관리자용 상품 목록·상세 조회 (삭제 상품 포함, `isDeleted` 표시) | 🟨 |
+| 관리자용 상품 목록·상세 조회 (삭제 상품 포함, `isDeleted` 표시) | ✅ |
 | local 실행 시 기본 상품 자동 등록 (상품 테이블이 비어 있을 때만) | ✅ |
+| 관리자 상품 관리 화면 (React `/admin/products`, 목록·등록·수정·삭제) | 🟨 |
 | 주문 목록 조회 | ⬜ |
 | 배송 상태 자동 전환 스케줄러 | 🟨 |
 | 관리자 로그인 API (`POST /api/admin/login`, 비밀번호 → 토큰) | 🟨 |
@@ -130,7 +132,7 @@ ORDERED ──(매일 14:30, 배송 예정일이 오늘 이하인 주문)──�
 
 | 기능 | 상태 |
 |---|---|
-| 프론트·백엔드 API 연동 (브라우저에서 실제 API 호출) | ⬜ (CORS만 설정됨, 연동 미확인) |
+| 프론트·백엔드 API 연동 (브라우저에서 실제 API 호출) | 🟨 관리자 로그인 화면(PR #15)·상품 화면(`feature/product-ui`) 연동 |
 
 > ⚠️ **백엔드** `/api/admin/**`는 관리자 토큰으로 보호됩니다(🟨, 리뷰 전). **React** `/admin/*` 화면은 토큰이 없으면 `/admin/login`으로 이동합니다(🟨, 리뷰 전). 화면을 숨기는 것과 서버의 권한 검사는 별개이며, 데이터 보호는 서버 토큰 검사가 담당합니다.
 
@@ -184,7 +186,7 @@ flowchart LR
 | global/security | Spring Security 필터 체인: CORS 필터 → 관리자 토큰 필터 → `/api/admin/**` 인가. 인증 실패 401 JSON 작성 |
 | admin | 관리자 로그인 API, `ADMIN_PASSWORD` 설정, 메모리 토큰 저장소 ([7-5](#7-5-관리자-인증)) |
 
-> `/api/**` CORS는 설정했지만, 프론트에서 실제 API를 호출하는 **연동은 아직 하지 않았습니다.**
+> 프론트는 `/api/**` CORS 설정을 통해 실제 API를 호출합니다. 관리자 로그인 화면(PR #15)과 상품 화면(`feature/product-ui`, 리뷰 전)이 연동되어 있고, 주문 화면은 아직 연동 전입니다.
 
 ---
 
@@ -312,7 +314,7 @@ flowchart LR
 
 ### 7-1. 전체 API
 
-API 명세 기준 관리자 인증 1개, 상품 7개, 주문 6개입니다. **관리자 로그인 1개와 상품 5개(PR #11)를 구현했고, 관리자용 상품 목록·상세 2개는 구현(🟨 리뷰 전), 주문 6개는 아직 구현되지 않았습니다.**
+API 명세 기준 관리자 인증 1개, 상품 7개, 주문 6개입니다. **관리자 로그인 1개와 상품 7개(PR #11, #16)를 구현했습니다. 주문은 아래 표의 구현 상태를 참고하세요.**
 상품 API의 요청·응답 필드는 ERD 기준으로 정해 구현했습니다 ([7-6](#7-6-상품-api), 팀 확인 필요). 주문 API의 요청·응답 필드는 명세가 완성되지 않아 **미확정**입니다. ([14-2. 명세 보완 필요 사항](#14-2-명세-보완-필요-사항) 참고)
 
 | 구분 | 기능 | 사용자 | Method | URL | 성공 코드 | 설명 | 구현 상태 | 상세 명세 링크 |
@@ -323,8 +325,8 @@ API 명세 기준 관리자 인증 1개, 상품 7개, 주문 6개입니다. **�
 | 상품 | 상품 등록 | 관리자 | `POST` | `/api/admin/products` | 201 | 상품 등록 | ✅ 완료 (PR #11) | — |
 | 상품 | 상품 수정 | 관리자 | `PUT` | `/api/admin/products/{productId}` | 200 | 상품 정보 전체 교체. 없거나 삭제된 상품은 404 | ✅ 완료 (PR #11) | — |
 | 상품 | 상품 삭제 | 관리자 | `DELETE` | `/api/admin/products/{productId}` | 204 | 실제 삭제 대신 `is_deleted` 플래그 수정. 없거나 이미 삭제된 상품은 404 | ✅ 완료 (PR #11) | — |
-| 상품 | 관리자용 상품 목록 | 관리자 | `GET` | `/api/admin/products` | 200 | 관리자 상품 관리 화면용. 삭제 상품 포함, `isDeleted` 표시 | 🟨 구현·테스트 통과 | — |
-| 상품 | 관리자용 상품 상세 | 관리자 | `GET` | `/api/admin/products/{productId}` | 200 | 관리자 상세 화면용. 삭제 상품도 조회 | 🟨 구현·테스트 통과 | — |
+| 상품 | 관리자용 상품 목록 | 관리자 | `GET` | `/api/admin/products` | 200 | 관리자 상품 관리 화면용. 삭제 상품 포함, `isDeleted` 표시 | ✅ 완료 (PR #16) | — |
+| 상품 | 관리자용 상품 상세 | 관리자 | `GET` | `/api/admin/products/{productId}` | 200 | 관리자 상세 화면용. 삭제 상품도 조회 | ✅ 완료 (PR #16) | — |
 | 주문 | 주문 생성 | 고객 | `GET` ⚠️ | `/api/orders` | 201 | 장바구니에서 주문 생성 · **Method 확인 필요** · 요청·응답 미확정 | ⬜ 미구현 | — |
 | 주문 | 주문 목록 조회 | 관리자 | `GET` | `/api/admin/orders` | 200 | 관리자 주문 목록 (status·deliveryDate·email 필터, 최신순) | 🟨 구현·테스트 통과 | — |
 | 주문 | 주문 상세 조회 | 관리자 | `GET` | `/api/admin/orders/{orderId}` | 200 | 관리자 주문 1건 조회 | 🟨 구현·테스트 통과 | — |
@@ -373,7 +375,7 @@ public void example() {
 }
 ```
 
-> 위 코드는 **사용 방법 예시**이며, `ProductResponse` 등 상품 클래스는 아직 없습니다.
+> 위 코드는 **사용 방법 예시**입니다. 실제 상품 API 코드는 [7-6. 상품 API](#7-6-상품-api)를 참고하세요.
 
 ### 7-3. 공통 예외 처리
 
@@ -615,7 +617,7 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 
 ### 7-6. 상품 API
 
-> 고객 목록·상세 조회와 관리자 등록·수정·논리 삭제(5개)는 PR #11로 `dev`에 머지됐습니다. 관리자용 목록·상세 조회(2개)는 `feature/admin-product-query`(리뷰 전)입니다. 상품 화면은 다음 작업입니다.
+> 고객 목록·상세 조회와 관리자 등록·수정·논리 삭제(5개)는 PR #11, 관리자용 목록·상세 조회(2개)는 PR #16으로 `dev`에 머지됐습니다. 이 API를 쓰는 고객·관리자 상품 화면은 `feature/product-ui`(리뷰 전)입니다 ([상품 화면](#상품-화면-react)).
 > 요청·응답 필드는 ERD 기준으로 정했으며 **팀 확인이 필요**합니다.
 
 구현 위치: `backend/src/main/java/com/cafe/beanorder/product/`
@@ -678,6 +680,26 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 | Colombia Quindio | 8,000 | `COLOMBIA` |
 | Ethiopia Sidamo | 7,000 | `ETHIOPIA` |
 
+#### 상품 화면 (React)
+
+> 🟨 구현, 리뷰 전 (`feature/product-ui`). 장바구니 담기·주문은 주문 생성 담당 작업에서 상품 카드의 `action` 자리에 연결합니다.
+
+| 화면 | 사용 API | 내용 |
+|---|---|---|
+| `/customer` 원두 상품 | `GET /api/products` | 상품 카드 목록(이미지·원산지·상품명·설명·가격). 이미지 경로가 없거나 불러오지 못하면 "이미지 준비 중" 표시 |
+| `/admin/products` 상품 관리 | `GET`·`POST /api/admin/products`, `PUT`·`DELETE /api/admin/products/{productId}` | 삭제 상품 포함 표, 등록·수정 모달, 삭제 확인 창. **삭제된 상품은 "삭제됨"으로 표시하고, 수정·삭제 버튼 대신 "변경 불가"로 표시** (서버도 404) |
+
+| 파일 | 역할 |
+|---|---|
+| `src/api/productApi.js` | 상품 API 호출(`get_products`, `get_admin_products`, `create_product`, `update_product`, `delete_product`), 원산지 선택지·가격 표시 |
+| `src/components/product/useProductList.js` | 목록 불러오기 공통 훅 (로딩·오류·다시 불러오기, 401은 오류로 표시하지 않음) |
+| `src/components/product/ProductCard.jsx` | 고객 상품 카드 |
+| `src/components/product/ProductFormModal.jsx` | 관리자 등록·수정 모달. 서버 규칙(상품명 1~100자, 가격 1원 이상 정수, 원산지 필수, 이미지 경로 255자 이하)을 먼저 검사하고, 서버 오류 문구는 모달 안에 표시 |
+| `src/styles/product.css` | 상품 카드·관리자 표·폼 스타일 (`index.css`에서 import) |
+
+- 등록·수정·삭제 후에는 목록을 서버에서 다시 불러옵니다. 관리자 요청이 401이면 `request_admin`이 로그인 화면으로 보냅니다.
+- 작은 화면에서는 관리자 표만 가로로 스크롤되고 페이지 폭은 넘치지 않습니다.
+
 ---
 
 ## 8. 실제 프로젝트 구조
@@ -727,7 +749,8 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │       ├── main.jsx / App.jsx                      # BrowserRouter, 라우트 정의 (고객·관리자 레이아웃 분리, 관리자 보호 라우트)
 │       ├── api/
 │       │   ├── apiClient.js                        # 공통 요청 request_api, ApiError (VITE_API_BASE_URL)
-│       │   └── adminApi.js                         # login_admin, 관리자 요청 request_admin (Bearer 토큰·401 처리)
+│       │   ├── adminApi.js                         # login_admin, 관리자 요청 request_admin (Bearer 토큰·401 처리)
+│       │   └── productApi.js                       # 상품 API 호출, 원산지 선택지·가격 표시
 │       ├── auth/
 │       │   ├── adminTokenStorage.js                # 관리자 토큰 저장·조회·삭제 (sessionStorage)
 │       │   ├── AdminAuthProvider.jsx / adminAuthContext.js  # 인증 상태, useAdminAuth()
@@ -738,7 +761,8 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │       │   ├── tokens.css                          # 색상·간격·폰트·radius CSS 변수 (공통 기준값)
 │       │   ├── base.css                            # 기본 요소·포커스·.container
 │       │   ├── layout.css                          # 고객·관리자 레이아웃
-│       │   └── components.css                      # 공통 UI 컴포넌트
+│       │   ├── components.css                      # 공통 UI 컴포넌트
+│       │   └── product.css                         # 상품 카드·관리자 상품 표·폼
 │       ├── layouts/
 │       │   ├── CustomerLayout.jsx                  # 고객: 공지 바·헤더·본문·푸터
 │       │   └── AdminLayout.jsx                     # 관리자: 헤더(로그아웃)·메뉴(활성 표시)·본문
@@ -747,12 +771,16 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │       │   ├── Modal / ConfirmDialog
 │       │   ├── StateMessages.jsx                   # LoadingState·EmptyState·ErrorState
 │       │   └── PageHeader.jsx                      # 페이지 제목·설명·작업 버튼
+│       ├── components/product/                     # 상품 화면 전용
+│       │   ├── ProductCard.jsx                     # 고객 상품 카드
+│       │   ├── ProductFormModal.jsx                # 관리자 등록·수정 모달
+│       │   └── useProductList.js                   # 상품 목록 불러오기 훅
 │       └── pages/
-│           ├── CustomerPage.jsx                    # /customer
+│           ├── CustomerPage.jsx                    # /customer (원두 상품 목록)
 │           ├── NotFoundPage.jsx                    # 404
 │           ├── admin/
 │           │   ├── AdminLoginPage.jsx              # /admin/login (헤더·메뉴 없는 단독 화면)
-│           │   ├── AdminProductsPage.jsx           # /admin/products
+│           │   ├── AdminProductsPage.jsx           # /admin/products (상품 목록·등록·수정·삭제)
 │           │   └── AdminOrdersPage.jsx             # /admin/orders
 │           └── dev/UiGuidePage.jsx                 # /ui-guide (개발 서버 전용, 배포 빌드 제외)
 ├── .gitignore
@@ -823,7 +851,8 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 | 2.4 | 환경 세팅 | 공통 엔티티 구성 (Product, Order, OrderItem) | 미확인 | 미확인 | 미확인 | 완료 (PR #4 `dev` 머지) | `product`·`order` 엔티티, `JpaAuditingConfig` |
 | 미확인 | 관리자 | 관리자 로그인 API·관리자 API 토큰 검사 | 미확인 | 미확인 | 미확인 | 구현·테스트 통과, PR 전 (`feature/admin-auth`) | `admin/`, `global/security/` |
 | 미확인 | 상품 | 상품 API (고객 조회 2개, 관리자 등록·수정·삭제 3개)·local 기본 상품 | A | 11.26 ※ | 11.27 ※ | 완료 (PR #11 `dev` 머지) | `product/` |
-| 미확인 | 상품 | 관리자용 상품 목록·상세 조회 API | A | 11.27 ※ | 미확인 | 구현·테스트 통과, PR 전 (`feature/admin-product-query`) | `product/` |
+| 미확인 | 상품 | 관리자용 상품 목록·상세 조회 API | A | 11.27 ※ | 11.27 ※ | 완료 (PR #16 `dev` 머지) | `product/` |
+| 미확인 | 상품 | 고객·관리자 상품 화면 | A | 11.27 ※ | 미확인 | 구현·확인 완료, PR 전 (`feature/product-ui`) | `frontend/src/` 상품 화면 |
 
 ※ WBS 번호·담당·계획 일정이 확인되지 않아 실제 작업일을 적었습니다.
 
@@ -998,6 +1027,21 @@ test 프로필 H2 인메모리 DB와 `EntityManager`로 검증했습니다. 물�
 | 관리자 인증 | 토큰 없이 목록·상세 포함 관리자 API 5개 모두 401 |
 | local 프로필 실행·Postman | 관리자 목록에 삭제 상품 포함(`isDeleted: true`)·ID 오름차순, 관리자 상세에서 삭제 상품 200·없는 상품 404, 같은 상품이 고객 목록·상세에서는 숨겨짐(404), 토큰 없이 관리자 목록·상세 401 확인 |
 
+### 상품 화면 검증 결과 (`feature/product-ui`, 2026-11-27, Windows 11)
+
+백엔드는 local 프로필 + 인메모리 DB(`--spring.datasource.url=jdbc:h2:mem:...`)로, 프론트는 `npm run dev`로 실행해 브라우저에서 확인했습니다. 프론트에는 자동 테스트 도구가 없습니다.
+
+| 항목 | 결과 |
+|---|---|
+| `npm run lint` | 경고 0 |
+| `npm run build` | 성공 |
+| 고객 `/customer` | 기본 상품 4개 카드 표시, 이미지 경로 없음 → "이미지 준비 중". 서버가 꺼져 있으면 오류 안내 + "다시 시도"로 복구 |
+| 관리자 로그인 | 미로그인 상태로 `/admin/products` 접근 시 `/admin/login`으로 이동, 로그인 후 상품 표 표시 |
+| 관리자 등록 | 빈 값 제출 시 상품명·가격·원산지 오류 표시(서버로 보내기 전에 화면에서 막음), 정상 입력 시 등록 안내와 목록 반영 |
+| 관리자 수정 | 기존 값이 채워진 모달에서 가격 변경 → 목록 반영 |
+| 관리자 삭제 | 확인 창 → 삭제 안내, 표에 "삭제됨"·"변경 불가" 표시, 같은 상품이 고객 화면에서 사라짐 |
+| 모바일 375px | 고객·관리자 화면 모두 페이지 가로 스크롤 없음, 관리자 표만 가로 스크롤 |
+
 ---
 
 ## 14. 남은 결정 사항
@@ -1020,7 +1064,7 @@ test 프로필 H2 인메모리 DB와 `EntityManager`로 검증했습니다. 물�
 | 삭제된 상품을 주문 상세에 담는 것을 엔티티에서 막을지, 서비스에서 막을지 | **미확정** (현재 엔티티는 막지 않음. 주문 생성 구현 시 삭제 상품 제외 필요) |
 | 삭제된 상품 수정·재삭제 응답 | **임시 404** `PRODUCT_NOT_FOUND` (409 등 다른 코드로 할지 팀 확정 필요) |
 | 상품 목록 정렬·페이지 나누기 | **임시** `productId` 오름차순, 페이지 나누기 없음 |
-| 상품 수정 방식 | **임시** `PUT` 전체 교체 (빠진 선택 필드는 `null`) |
+| 상품 수정 방식 | **확정** `PUT` 전체 교체 (노션 API 명세 표와 일치, 빠진 선택 필드는 `null`) |
 | 기본 상품 목록 (이름·가격·설명·이미지) | **임시** 4개 ([7-6](#7-6-상품-api)), 이미지 경로 없음 |
 | 주문 상태 전환 메서드 (취소·배송 시작·배송 완료) | **미구현** (전환 규칙 확정 후 추가) |
 | `status` DB 기본값·가격·수량 DB CHECK 제약 추가 여부 | **미확정** (현재 애플리케이션에서만 보장) |
@@ -1034,10 +1078,10 @@ test 프로필 H2 인메모리 DB와 `EntityManager`로 검증했습니다. 물�
 | 장바구니 설명 | 주문 생성 항목에 장바구니 이동·프론트 state 보관 설명 | 화면 이동(React 라우팅)과 주문 생성 API가 한 항목에 섞여 있음 | 장바구니는 프론트 라우팅·state, API는 주문 저장만 담당 | 미확정 |
 | 상품 목록 조회 예시 | `userId`, `grade`, `attendanceItems` 등 출결 템플릿 예시 | 예시 전체가 카페 상품과 무관한 템플릿 잔존 | ERD 기준 상품 필드(`productId`, `productName`, `price`, `origin` 등)로 교체 | 코드는 ERD 기준으로 구현 ([7-6](#7-6-상품-api)), 노션 수정은 미반영 |
 | 상품 상세·등록·수정·삭제 | 요청·응답 필드 표가 비어 있음 | 계약이 정해지지 않음 | ERD 기준 필드로 작성 | 코드는 ERD 기준으로 구현 ([7-6](#7-6-상품-api)), 팀 확인 필요 |
-| 관리자용 상품 목록·상세 | 팀 표에 추가됨 (`GET /api/admin/products`, `/{productId}`) | 이전 API 목록(상품 5개)에 없었음 | 상품 7개로 목록 갱신 | 목록에 반영, 구현 (`feature/admin-product-query`, 팀 확인 필요) |
+| 관리자용 상품 목록·상세 | 팀 표에 추가됨 (`GET /api/admin/products`, `/{productId}`) | 이전 API 목록(상품 5개)에 없었음 | 상품 7개로 목록 갱신 | 목록에 반영, 구현 완료 (PR #16) |
 | 주문 6개 상세 예시 | `userId`, `name`, `grade`, `phoneNumber`, `birth` 등 | 예시 전체가 다른 서비스 템플릿이며 카페 주문 필드(`email`, `address`, `zipcode`, 주문 상품·수량)가 없음 | ERD 기준 주문 필드로 교체 | 미확정 |
 | 상세 Status 표 | 공통 200/400 틀 | 상단 성공 코드(201·204)와 불일치, 404·409 누락 | 성공 코드를 상단과 맞추고 400·404·409 오류 코드 명시 | 미확정 |
-| 삭제 플래그 이름 | 명세 `is_delete`, ERD `is_deleted` | 이름 불일치 | DB는 ERD `is_deleted`, JSON은 `isDeleted`로 통일 | 코드는 제안대로 구현 (DB `is_deleted`, JSON `isDeleted`), 명세 수정은 미반영 |
+| 삭제 플래그 이름 | 명세 `is_delete`, ERD `is_deleted` | 이름 불일치 | DB는 ERD `is_deleted`, JSON은 `isDeleted`로 통일 | 코드는 제안대로 구현 (DB `is_deleted`, JSON `isDeleted`). 노션 API 명세 표도 `is_deleted`로 수정됨 (상품 상세 페이지는 미확인) |
 | 고객 이메일별 주문 조회 | 최신 API 목록에 없음 | 범위에서 제외한 것인지 누락인지 불명 | 팀 확인 | 미확정 |
 | 오류 코드 | 상품 예시 `PRODUCT_NOT_FOUND`만 있음 | 주문 관련 오류 코드 없음 | `ORDER_NOT_FOUND`(404), `ORDER_STATUS_CONFLICT`(409) | 미확정 (제안) |
 | 관리자 로그인 응답 형식 | 노션 예시는 `success`/`data` 래퍼 | 팀 결정(래퍼 없이 실제 데이터 반환)과 불일치 | 팀 결정 유지: 성공 `{"token":"..."}`, 실패 `{"code","message"}`. 노션 예시 수정 필요 | 코드는 팀 결정 기준으로 구현, 노션 수정은 미반영 |
