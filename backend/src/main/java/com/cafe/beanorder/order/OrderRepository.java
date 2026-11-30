@@ -1,5 +1,7 @@
 package com.cafe.beanorder.order;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -10,17 +12,42 @@ import java.util.List;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
+        /**
+     * 관리자 주문 목록 1단계: 조건에 맞는 주문 번호만 한 페이지만큼 고른다. (최신순)
+     * 주문 상품까지 한 번에 가져오는 join fetch와 페이지 자르기를 같이 쓰면, DB가 아니라 메모리에서 잘라서 번호만 먼저 자른다.
+     * emailPattern·addressPattern은 서비스에서 만든 '%검색어%' (검색어가 없으면 '%' = 전부).
+     */
+    @Query(value = """
+            select o.id from Order o
+            where (:status is null or o.status = :status)
+              and lower(o.email) like :emailPattern escape '\\'
+              and lower(o.address) like :addressPattern escape '\\'
+              and (:deliveryDateFrom is null or o.deliveryDate >= :deliveryDateFrom)
+              and (:deliveryDateTo is null or o.deliveryDate <= :deliveryDateTo)
+            order by o.orderedAt desc, o.id desc
+            """,
+            countQuery = """
+            select count(o) from Order o
+            where (:status is null or o.status = :status)
+              and lower(o.email) like :emailPattern escape '\\'
+              and lower(o.address) like :addressPattern escape '\\'
+              and (:deliveryDateFrom is null or o.deliveryDate >= :deliveryDateFrom)
+              and (:deliveryDateTo is null or o.deliveryDate <= :deliveryDateTo)
+            """)
+    Page<Long> search_order_ids(@Param("status") OrderStatus status,
+                                @Param("emailPattern") String emailPattern,
+                                @Param("addressPattern") String addressPattern,
+                                @Param("deliveryDateFrom") LocalDate deliveryDateFrom,
+                                @Param("deliveryDateTo") LocalDate deliveryDateTo,
+                                Pageable pageable);
+
+    /** 관리자 주문 목록 2단계: 고른 번호의 주문을 주문 상품과 함께 한 번에 가져온다. (순서는 서비스에서 맞춘다) */
     @Query("""
             select distinct o from Order o
             left join fetch o.orderItems
-            where (:status is null or o.status = :status)
-              and (:deliveryDate is null or o.deliveryDate = :deliveryDate)
-              and (:email is null or o.email = :email)
-            order by o.orderedAt desc
+            where o.id in :orderIds
             """)
-    List<Order> search_orders(@Param("status") OrderStatus status,
-                              @Param("deliveryDate") LocalDate deliveryDate,
-                              @Param("email") String email);
+    List<Order> find_all_with_items(@Param("orderIds") List<Long> orderIds);
 
     	/** 주문 병합 대상: 자기 자신을 뺀, 같은 이메일·배송일·주소의 다른 주문 (오래된 순) */
 	@Query("""

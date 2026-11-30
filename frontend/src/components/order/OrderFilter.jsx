@@ -2,29 +2,40 @@ import { useState } from 'react'
 import { Button, InputField, SelectField } from '../common/index.js'
 import { orderStatusOptions } from '../../api/orderApi.js'
 
-const emptyFilters = { status: '', deliveryDate: '', email: '' }
+const emptyFilters = { status: '', email: '', address: '', deliveryDateFrom: '', deliveryDateTo: '' }
 const statusFilterOptions = [{ value: '', label: '전체' }, ...orderStatusOptions]
 
 /**
- * 관리자 주문 검색 조건 (상태·배송 예정일·이메일)
+ * 관리자 주문 검색 조건
+ * - 주문 상태, 이메일 일부, 주소 일부, 배송 예정일 기간(시작~끝, 한쪽만 넣어도 됨)
+ * - 이메일·주소는 일부만 입력해도 찾는다. (대소문자 구분 없음)
  * - 입력하는 동안은 이 컴포넌트 안에만 들고 있다가, "검색"을 누르면 onSearch로 넘긴다.
- * - 이메일은 서버에서 정확히 같은 값만 찾는다. (일부만 입력하면 검색되지 않음)
  */
 function OrderFilter({ onSearch, isSearching }) {
   const [filters, setFilters] = useState(emptyFilters)
+  const [dateError, setDateError] = useState('')
 
   function handle_change(event) {
     const { name, value } = event.target
     setFilters((previousFilters) => ({ ...previousFilters, [name]: value }))
+    if (name === 'deliveryDateFrom' || name === 'deliveryDateTo') {
+      setDateError('')
+    }
   }
 
   function handle_submit(event) {
     event.preventDefault()
+    // 서버도 막지만, 화면에서 먼저 알려 준다
+    if (filters.deliveryDateFrom && filters.deliveryDateTo && filters.deliveryDateFrom > filters.deliveryDateTo) {
+      setDateError('끝 날짜가 시작 날짜보다 빠릅니다.')
+      return
+    }
     onSearch(filters)
   }
 
   function handle_reset() {
     setFilters(emptyFilters)
+    setDateError('')
     onSearch(emptyFilters)
   }
 
@@ -38,19 +49,33 @@ function OrderFilter({ onSearch, isSearching }) {
         options={statusFilterOptions}
       />
       <InputField
-        label="배송 예정일"
-        name="deliveryDate"
+        label="이메일"
+        name="email"
+        value={filters.email}
+        onChange={handle_change}
+        placeholder="일부만 입력해도 됩니다"
+      />
+      <InputField
+        label="주소"
+        name="address"
+        value={filters.address}
+        onChange={handle_change}
+        placeholder="예: 마포구"
+      />
+      <InputField
+        label="배송 예정일 (시작)"
+        name="deliveryDateFrom"
         type="date"
-        value={filters.deliveryDate}
+        value={filters.deliveryDateFrom}
         onChange={handle_change}
       />
       <InputField
-        label="이메일"
-        name="email"
-        type="email"
-        value={filters.email}
+        label="배송 예정일 (끝)"
+        name="deliveryDateTo"
+        type="date"
+        value={filters.deliveryDateTo}
         onChange={handle_change}
-        placeholder="customer@example.com"
+        error={dateError}
       />
       <div className="order-filter__actions">
         <Button type="submit" isLoading={isSearching}>

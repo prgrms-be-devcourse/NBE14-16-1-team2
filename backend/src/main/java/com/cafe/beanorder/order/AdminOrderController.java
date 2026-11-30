@@ -1,13 +1,14 @@
 package com.cafe.beanorder.order;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -16,13 +17,18 @@ public class AdminOrderController {
 
     private final AdminOrderService adminOrderService;
 
-    // GET /api/admin/orders?status=ORDERED&deliveryDate=2026-11-27&email=a@test.com
+    // GET /api/admin/orders?status=ORDERED&email=kim&address=마포&deliveryDateFrom=2026-11-27&deliveryDateTo=2026-11-30&page=0&size=10
+    // 검색 조건은 모두 선택, page는 0부터, size는 1~50 (안 보내면 첫 페이지 10개)
     @GetMapping
-    public List<OrderResponse> get_orders(
+    public OrderPageResponse get_orders(
             @RequestParam(required = false) OrderStatus status,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deliveryDate,
-            @RequestParam(required = false) String email) {
-        return adminOrderService.get_orders(status, deliveryDate, email);
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String address,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deliveryDateFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deliveryDateTo,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
+        return adminOrderService.get_orders(status, email, address, deliveryDateFrom, deliveryDateTo, page, size);
     }
 
     // GET /api/admin/orders/12
