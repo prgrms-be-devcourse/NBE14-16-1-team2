@@ -9,6 +9,7 @@ import CustomerPage from './pages/CustomerPage.jsx'
 import AdminLoginPage from './pages/admin/AdminLoginPage.jsx'
 import AdminProductsPage from './pages/admin/AdminProductsPage.jsx'
 import AdminOrdersPage from './pages/admin/AdminOrdersPage.jsx'
+import AdminStatsPage from './pages/admin/AdminStatsPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 
 // 공통 UI 확인용 화면. 개발 서버(npm run dev)에서만 /ui-guide 로 열리며 배포 빌드에는 포함되지 않는다.
@@ -46,6 +47,7 @@ function App() {
               <Route index element={<Navigate to="products" replace />} />
               <Route path="products" element={<AdminProductsPage />} />
               <Route path="orders" element={<AdminOrdersPage />} />
+              <Route path="stats" element={<AdminStatsPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

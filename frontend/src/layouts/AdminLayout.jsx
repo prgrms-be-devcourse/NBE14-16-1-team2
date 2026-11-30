@@ -6,6 +6,7 @@ import { useAdminAuth } from '../auth/adminAuthContext.js'
 const adminNavItems = [
   { path: '/admin/products', label: '상품 관리' },
   { path: '/admin/orders', label: '주문 관리' },
+  { path: '/admin/stats', label: '통계' },
 ]
 
 /**
