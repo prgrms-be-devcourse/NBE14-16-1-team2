@@ -8,12 +8,15 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import com.cafe.beanorder.global.error.BusinessException;
 import com.cafe.beanorder.global.error.ErrorCode;
+import com.cafe.beanorder.notification.OrderAcceptedEvent;
 import com.cafe.beanorder.product.Product;
 import com.cafe.beanorder.product.ProductRepository;
 
@@ -27,6 +30,7 @@ public class OrderService {
     private final ProductRepository productRepository; // 상품 조회용
     private final DeliveryDateCalculator deliveryDateCalculator;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher; // 주문 접수 알림 이벤트 발행
 
     private Map<Long, Product> find_orderable_products(List<OrderItemRequest> items){
         // OrderItemRequest의 리스트로 받은 주문 가능한 상품들을 찾아 productId -> product 맵으로 돌려줌
@@ -99,8 +103,14 @@ public class OrderService {
         boolean merged = !mergeTargets.isEmpty();
         Order result;
 
+        // 알림용: 병합 전 기존 주문의 누적 값 (새 주문이면 0)
+        long previousTotalAmount = 0;
+        int previousTotalQuantity = 0;
+
         if(merged) {
             result = mergeTargets.get(0);
+            previousTotalAmount = result.calculate_total_amount();
+            previousTotalQuantity = total_quantity_of(result);
             result.merge_from(newOrder);
         }else{
             result = orderRepository.save(newOrder);
@@ -109,8 +119,21 @@ public class OrderService {
         // DB에 바로 반영
         orderRepository.flush();
 
-        return OrderCreateResponse.from(result, merged);
+        OrderCreateResponse response = OrderCreateResponse.from(result, merged);
 
+        // 주문 접수 알림 이벤트 (요청당 1개). 실제 알림은 트랜잭션 커밋 후에만 처리된다. (OrderNotificationListener)
+        long orderTotalAmount = result.calculate_total_amount();
+        int orderTotalQuantity = total_quantity_of(result);
+        eventPublisher.publishEvent(new OrderAcceptedEvent(UUID.randomUUID().toString(), result.getId(), now, merged,
+                deliveryDate, orderTotalQuantity - previousTotalQuantity, orderTotalAmount - previousTotalAmount,
+                orderTotalQuantity, orderTotalAmount));
+
+        return response;
+
+    }
+
+    private static int total_quantity_of(Order order) {
+        return order.getOrderItems().stream().mapToInt(OrderItem::getQuantity).sum();
     }
 
     // 저장하지 않은 새 주문을 만들고 상품을 담는다.

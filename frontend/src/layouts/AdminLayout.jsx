@@ -12,6 +12,7 @@ const adminNavItems = [
  * 관리자용 공통 레이아웃: 관리자 헤더(로그아웃) · 메뉴(데스크톱 왼쪽 / 모바일 상단 탭) · 본문(Outlet)
  * 페이지 제목·작업 버튼은 각 페이지에서 PageHeader로 배치한다.
  * 로그인 확인은 이 레이아웃을 감싸는 RequireAdminAuth 라우트가 한다.
+ * 실시간 주문 알림은 이 레이아웃이 아니라 App의 AdminOrderNotificationHost가 고객·관리자 화면 공통으로 처리한다.
  */
 function AdminLayout() {
   const { logout } = useAdminAuth()

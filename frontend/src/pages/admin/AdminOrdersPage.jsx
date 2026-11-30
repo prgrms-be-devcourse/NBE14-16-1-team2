@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import {
   Button,
   ConfirmDialog,
@@ -15,6 +16,7 @@ import {
   cancel_order,
   delete_order,
   format_date_time,
+  get_admin_order,
   get_order_status_label,
   update_order,
 } from '../../api/orderApi.js'
@@ -28,11 +30,17 @@ import { format_price } from '../../api/productApi.js'
  * - 수정 후 같은 이메일·배송일·주소의 다른 주문이 있으면 서버가 병합하고, 남은 주문을 돌려준다.
  * - 처리가 끝나면 목록을 서버에서 다시 불러온다.
  * - 401은 request_admin이 로그인 화면으로 보내므로 화면에서 따로 표시하지 않는다.
+ * - 실시간 알림의 "주문 확인"으로 오면 주문 번호로 상세를 직접 조회한다. 목록의 검색 조건·페이지와 무관하다.
+ *   이미 수정·취소·삭제·상세 창이 열려 있으면 덮어쓰지 않고 안내 문구만 보여 준다.
  */
 function AdminOrdersPage() {
   const { orders, isLoading, loadError, search, reload } = useOrderList()
   const [notice, setNotice] = useState('')
   const [actionError, setActionError] = useState('')
+  const location = useLocation()
+  const navigate = useNavigate()
+  // 알림에서 확인하려는 주문 번호. 목록과 독립적으로 상세 API를 호출한다.
+  const [pendingNotifiedOrderId, setPendingNotifiedOrderId] = useState(null)
 
   // 상세 창에 띄울 주문. null이면 창이 닫힘
   const [detailOrder, setDetailOrder] = useState(null)
@@ -46,6 +54,54 @@ function AdminOrdersPage() {
   const [isCancelling, setIsCancelling] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  // 비동기 조회 중 다른 창이 열려도 작성 중인 내용을 덮어쓰지 않는다.
+  const hasOpenDialogRef = useRef(false)
+  useEffect(() => {
+    hasOpenDialogRef.current = Boolean(detailOrder || editTarget || cancelTarget || deleteTarget)
+  }, [detailOrder, editTarget, cancelTarget, deleteTarget])
+
+  // 알림 이동 상태를 소비한 뒤 비운다. 검색 조건과 현재 페이지는 그대로 유지한다.
+  const notifiedOrderId = location.state?.notifiedOrderId ?? null
+  const [handledLocationKey, setHandledLocationKey] = useState(null)
+  if (notifiedOrderId !== null && handledLocationKey !== location.key) {
+    setHandledLocationKey(location.key)
+    setPendingNotifiedOrderId(notifiedOrderId)
+  }
+  useEffect(() => {
+    if (notifiedOrderId !== null) {
+      reload()
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+    }
+  }, [notifiedOrderId, location.pathname, location.search, navigate, reload])
+
+  useEffect(() => {
+    if (pendingNotifiedOrderId === null) {
+      return undefined
+    }
+    let isIgnored = false
+    get_admin_order(pendingNotifiedOrderId)
+      .then((order) => {
+        if (isIgnored) return
+        if (hasOpenDialogRef.current) {
+          setNotice(`주문 #${pendingNotifiedOrderId} 알림을 받았습니다. 진행 중인 작업을 마친 뒤 확인하세요.`)
+        } else {
+          setNotice('')
+          setActionError('')
+          setDetailOrder(order)
+        }
+      })
+      .catch((error) => {
+        if (isIgnored || error?.kind === 'unauthorized') return
+        setActionError(error?.status === 404
+          ? `주문 #${pendingNotifiedOrderId}을(를) 찾을 수 없습니다. 삭제되었거나 다른 주문에 병합되었을 수 있습니다.`
+          : (error?.message ?? '알림 주문을 불러오지 못했습니다.'))
+      })
+      .finally(() => {
+        if (!isIgnored) setPendingNotifiedOrderId(null)
+      })
+    return () => { isIgnored = true }
+  }, [pendingNotifiedOrderId])
 
   function clear_messages() {
     setNotice('')

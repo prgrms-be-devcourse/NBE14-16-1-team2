@@ -21,10 +21,13 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.cafe.beanorder.global.error.BusinessException;
 import com.cafe.beanorder.global.error.ErrorCode;
+import com.cafe.beanorder.notification.OrderAcceptedEvent;
 import com.cafe.beanorder.product.Origin;
 import com.cafe.beanorder.product.Product;
 import com.cafe.beanorder.product.ProductRepository;
@@ -42,6 +45,7 @@ class OrderServiceTest {
 
 	private OrderRepository orderRepository;
 	private ProductRepository productRepository;
+	private ApplicationEventPublisher eventPublisher;
 
 	private Product colombia;
 	private Product brazil;
@@ -51,6 +55,7 @@ class OrderServiceTest {
 	void set_up() {
 		orderRepository = mock(OrderRepository.class);
 		productRepository = mock(ProductRepository.class);
+		eventPublisher = mock(ApplicationEventPublisher.class);
 
 		colombia = product(1L, "Colombia Narino", 5000);
 		brazil = product(2L, "Brazil Serra Do Caparao", 6000);
@@ -199,13 +204,65 @@ class OrderServiceTest {
 
 		verify(orderRepository, never()).save(any(Order.class));
 		verify(orderRepository, never()).find_merge_targets_when_new_order(any(), any(), any(), any());
+		verify(eventPublisher, never()).publishEvent(any(Object.class));
+	}
+
+	// ===== 주문 접수 알림 이벤트 =====
+
+	@Test
+	void new_order_publishes_one_accepted_event_without_personal_data() {
+		OrderService service = service_at(TODAY.atTime(10, 0));
+
+		service.create_order(request(ADDRESS, item(1L, 2), item(2L, 1)));
+
+		ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+		verify(eventPublisher, times(1)).publishEvent(captor.capture());
+		assertThat(captor.getValue()).isInstanceOfSatisfying(OrderAcceptedEvent.class, event -> {
+			assertThat(event.eventId()).isNotBlank();
+			assertThat(event.merged()).isFalse();
+			assertThat(event.acceptedAt()).isEqualTo(TODAY.atTime(10, 0));
+			assertThat(event.deliveryDate()).isEqualTo(TODAY);
+			assertThat(event.addedQuantity()).isEqualTo(3);
+			assertThat(event.orderTotalQuantity()).isEqualTo(3);
+			assertThat(event.addedAmount()).isEqualTo(5000L * 2 + 6000L);
+			assertThat(event.orderTotalAmount()).isEqualTo(5000L * 2 + 6000L);
+			assertThat(event.toString()).doesNotContain(EMAIL).doesNotContain(ADDRESS).doesNotContain("06234");
+		});
+	}
+
+	@Test
+	void merged_order_publishes_one_event_with_added_and_total_values_separated() {
+		Order existing = Order.create(EMAIL, ADDRESS, "06234", TODAY.atTime(9, 0), TODAY);
+		ReflectionTestUtils.setField(existing, "id", 7L);
+		existing.add_order_item(colombia, 1);                       // 주문 당시 5000원
+		colombia.update_info("Colombia Narino", 9000, null, Origin.COLOMBIA, null); // 이후 가격 인상
+		when(orderRepository.find_merge_targets_when_new_order(any(), any(), any(), any()))
+			.thenReturn(List.of(existing));
+		OrderService service = service_at(TODAY.atTime(11, 0));
+
+		service.create_order(request(ADDRESS, item(1L, 1), item(2L, 2)));
+
+		ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+		verify(eventPublisher, times(1)).publishEvent(captor.capture());
+		assertThat(captor.getValue()).isInstanceOfSatisfying(OrderAcceptedEvent.class, event -> {
+			assertThat(event.orderId()).isEqualTo(7L);
+			assertThat(event.merged()).isTrue();
+			// 이번 접수 시각 (기존 주문 시각 9시가 아님)
+			assertThat(event.acceptedAt()).isEqualTo(TODAY.atTime(11, 0));
+			// 이번 추가분: 콜롬비아 1개는 기존 단가 5000원 유지, 브라질 2개 6000원
+			assertThat(event.addedQuantity()).isEqualTo(3);
+			assertThat(event.addedAmount()).isEqualTo(5000L + 6000L * 2);
+			// 병합 후 누적
+			assertThat(event.orderTotalQuantity()).isEqualTo(4);
+			assertThat(event.orderTotalAmount()).isEqualTo(5000L * 2 + 6000L * 2);
+		});
 	}
 
 	// ===== 도우미 =====
 
 	private OrderService service_at(LocalDateTime now) {
 		Clock clock = Clock.fixed(now.atZone(SEOUL).toInstant(), SEOUL);
-		return new OrderService(orderRepository, productRepository, new DeliveryDateCalculator(), clock);
+		return new OrderService(orderRepository, productRepository, new DeliveryDateCalculator(), clock, eventPublisher);
 	}
 
 	private static OrderCreateRequest request(String address, OrderItemRequest... items) {
