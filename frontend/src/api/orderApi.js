@@ -49,6 +49,11 @@ export function get_admin_orders(filters = {}, page = 0) {
   return request_admin(`${adminOrdersPath}?${params.toString()}`)
 }
 
+/** 관리자 주문 상세 (실시간 알림의 "주문 확인"에서 검색 조건·페이지와 관계없이 한 건을 조회) */
+export function get_admin_order(orderId) {
+  return request_admin(`${adminOrdersPath}/${orderId}`)
+}
+
 /** 주문 수정 (전체 교체). orderForm: { address, zipcode, items: [{ productId, quantity }] } */
 export function update_order(orderId, orderForm) {
   return request_admin(`${adminOrdersPath}/${orderId}`, { method: 'PUT', body: orderForm })

@@ -20,6 +20,8 @@ public enum ErrorCode {
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
 	NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "요청한 응답 형식을 지원하지 않습니다."),
 	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 Content-Type 입니다."),
+	NOTIFICATION_CONNECTION_LIMIT(HttpStatus.SERVICE_UNAVAILABLE, "실시간 알림 연결이 너무 많습니다. 잠시 후 다시 연결해 주세요."),
+	NOTIFICATION_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "서버가 종료 중이라 실시간 알림에 연결할 수 없습니다. 잠시 후 다시 연결해 주세요."),
 	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
 
 	// 상품 (팀 정책 예시로 확정된 코드)

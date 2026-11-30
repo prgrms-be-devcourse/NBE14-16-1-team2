@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import AdminAuthProvider from './auth/AdminAuthProvider.jsx'
 import RequireAdminAuth from './auth/RequireAdminAuth.jsx'
 import AdminLayout from './layouts/AdminLayout.jsx'
+import AdminOrderNotificationHost from './notifications/AdminOrderNotificationHost.jsx'
 import CustomerLayout from './layouts/CustomerLayout.jsx'
 import CustomerPage from './pages/CustomerPage.jsx'
 import AdminLoginPage from './pages/admin/AdminLoginPage.jsx'
@@ -52,6 +53,9 @@ function App() {
           </Route>
         </Route>
       </Routes>
+
+      {/* 관리자 로그인 상태면 고객·관리자 어느 화면에서든 실시간 주문 알림 (Routes 밖이라 화면 이동으로 다시 연결하지 않음) */}
+      <AdminOrderNotificationHost />
     </AdminAuthProvider>
   )
 }

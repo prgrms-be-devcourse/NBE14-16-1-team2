@@ -37,6 +37,14 @@ function notify_admin_unauthorized(usedToken) {
 }
 
 /**
+ * request_admin을 거치지 않는 관리자 요청(실시간 알림 fetch 스트리밍)이 401·토큰 만료를 받았을 때 호출한다.
+ * request_admin의 401과 같은 처리(토큰·로그인 상태 삭제)를 한다.
+ */
+export function report_admin_unauthorized(usedToken) {
+  notify_admin_unauthorized(usedToken)
+}
+
+/**
  * 관리자 로그인. 성공하면 토큰 문자열을 돌려준다. (저장은 AdminAuthProvider가 한다)
  * 비밀번호는 입력값 그대로 보내며 공백을 제거하거나 저장·기록하지 않는다.
  * 로그인 실패의 401은 kind 'http'로 던진다. (관리자 요청의 401인 'unauthorized'와 구분)
