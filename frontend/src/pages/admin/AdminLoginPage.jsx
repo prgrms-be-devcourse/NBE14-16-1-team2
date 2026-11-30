@@ -81,7 +81,7 @@ function AdminLoginPage() {
   return (
     <main className="auth-page">
       <div className="auth-card">
-        <p className="auth-card__brand">카페 원두 주문</p>
+        <p className="auth-card__brand">Null 위한 Coffee</p>
         <h1 className="auth-card__title">관리자 로그인</h1>
 
         {authNotice && !loginError && (

@@ -46,10 +46,10 @@ public class ProductDataInitializer implements ApplicationRunner {
 
 	static List<Product> default_products() {
 		return List.of(
-			Product.create("Colombia Narino", 5000, "균형 잡힌 산미와 단맛이 있는 원두", Origin.COLOMBIA, null),
-			Product.create("Brazil Serra Do Caparao", 6000, "산미가 적고 바디감이 묵직한 맛의 원두", Origin.BRAZIL, null),
-			Product.create("Colombia Quindio", 8000, "청포도와 꽃향기가 느껴지는 원두", Origin.COLOMBIA, null),
-			Product.create("Ethiopia Sidamo", 7000, "홍차처럼 가볍고 맑은 원두", Origin.ETHIOPIA, null));
+			Product.create("Colombia Narino", 5000, "균형 잡힌 산미와 단맛이 있는 원두", Origin.COLOMBIA, "/images/products/colombia-narino.jpg"),
+			Product.create("Brazil Serra Do Caparao", 6000, "산미가 적고 바디감이 묵직한 맛의 원두", Origin.BRAZIL, "/images/products/brazil-serra-do-caparao.jpg"),
+			Product.create("Colombia Quindio", 8000, "청포도와 꽃향기가 느껴지는 원두", Origin.COLOMBIA, "/images/products/colombia-quindio.jpg"),
+			Product.create("Ethiopia Sidamo", 7000, "홍차처럼 가볍고 맑은 원두", Origin.ETHIOPIA, "/images/products/ethiopia-sidamo.jpg"));
 	}
 
 }
