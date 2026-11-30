@@ -11,6 +11,7 @@ import {
 import OrderDetailModal from '../../components/order/OrderDetailModal.jsx'
 import OrderFilter from '../../components/order/OrderFilter.jsx'
 import OrderFormModal from '../../components/order/OrderFormModal.jsx'
+import OrderPagination from '../../components/order/OrderPagination.jsx'
 import useOrderList from '../../components/order/useOrderList.js'
 import {
   cancel_order,
@@ -24,7 +25,7 @@ import { format_price } from '../../api/productApi.js'
 
 /**
  * 관리자 주문 관리 화면 (/admin/orders)
- * - 주문 목록을 최신순으로 보여 주고, 상태·배송 예정일·이메일로 검색한다.
+ * - 주문 목록을 최신순으로 10개씩 보여 주고, 상태·이메일·주소·배송 예정일 기간으로 검색한다.
  * - 수정·취소는 주문 완료(ORDERED) 상태에서만 버튼이 보인다. (서버도 그 외 상태면 409)
  * - 삭제는 모든 상태에서 가능하며, 되돌릴 수 없으므로 확인창을 띄운다. (팀 합의)
  * - 수정 후 같은 이메일·배송일·주소의 다른 주문이 있으면 서버가 병합하고, 남은 주문을 돌려준다.
@@ -34,7 +35,7 @@ import { format_price } from '../../api/productApi.js'
  *   이미 수정·취소·삭제·상세 창이 열려 있으면 덮어쓰지 않고 안내 문구만 보여 준다.
  */
 function AdminOrdersPage() {
-  const { orders, isLoading, loadError, search, reload } = useOrderList()
+  const { orders, pageInfo, isLoading, loadError, search, go_to_page, reload } = useOrderList()
   const [notice, setNotice] = useState('')
   const [actionError, setActionError] = useState('')
   const location = useLocation()
@@ -191,87 +192,98 @@ function AdminOrdersPage() {
     }
 
     return (
-      <div className="admin-table-wrap">
-        <table className="admin-table">
-          <caption className="visually-hidden">주문 목록 (최신순)</caption>
-          <thead>
-            <tr>
-              <th scope="col">주문 번호</th>
-              <th scope="col">이메일</th>
-              <th scope="col">주소</th>
-              <th scope="col">주문 시각</th>
-              <th scope="col">배송 예정일</th>
-              <th scope="col">상태</th>
-              <th scope="col" className="admin-table__number">
-                합계
-              </th>
-              <th scope="col">관리</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders.map((order) => {
-              const isOrdered = order.status === 'ORDERED'
-              return (
-                <tr key={order.orderId}>
-                  <td>{order.orderId}</td>
-                  <td>{order.email}</td>
-                  <td className="admin-table__name text-break">{order.address}</td>
-                  <td>{format_date_time(order.orderedAt)}</td>
-                  <td>{order.deliveryDate}</td>
-                  <td>
-                    <span className={`status-badge status-badge--${order.status.toLowerCase()}`}>
-                      {get_order_status_label(order.status)}
-                    </span>
-                  </td>
-                  <td className="admin-table__number">{format_price(order.totalPrice)}</td>
-                  <td>
-                    <div className="admin-table__actions">
-                      <Button
-                        variant="secondary"
-                        onClick={() => setDetailOrder(order)}
-                        aria-label={`주문 ${order.orderId} 상세`}
-                      >
-                        상세
-                      </Button>
-                      {isOrdered && (
-                        <>
-                          <Button
-                            variant="secondary"
-                            onClick={() => open_edit_form(order)}
-                            aria-label={`주문 ${order.orderId} 수정`}
-                          >
-                            수정
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            onClick={() => open_cancel_dialog(order)}
-                            aria-label={`주문 ${order.orderId} 취소`}
-                          >
-                            취소
-                          </Button>
-                        </>
-                      )}
-                      <Button
-                        variant="danger"
-                        onClick={() => open_delete_dialog(order)}
-                        aria-label={`주문 ${order.orderId} 삭제`}
-                      >
-                        삭제
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      <>
+        <p className="order-summary" role="status">
+          총 {pageInfo.totalElements}건 · {pageInfo.page + 1} / {pageInfo.totalPages} 페이지
+        </p>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <caption className="visually-hidden">주문 목록 (최신순)</caption>
+            <thead>
+              <tr>
+                <th scope="col">주문 번호</th>
+                <th scope="col">이메일</th>
+                <th scope="col">주소</th>
+                <th scope="col">주문 시각</th>
+                <th scope="col">배송 예정일</th>
+                <th scope="col">상태</th>
+                <th scope="col" className="admin-table__number">
+                  합계
+                </th>
+                <th scope="col">관리</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((order) => {
+                const isOrdered = order.status === 'ORDERED'
+                return (
+                  <tr key={order.orderId}>
+                    <td>{order.orderId}</td>
+                    <td>{order.email}</td>
+                    <td className="admin-table__name text-break">{order.address}</td>
+                    <td>{format_date_time(order.orderedAt)}</td>
+                    <td>{order.deliveryDate}</td>
+                    <td>
+                      <span className={`status-badge status-badge--${order.status.toLowerCase()}`}>
+                        {get_order_status_label(order.status)}
+                      </span>
+                    </td>
+                    <td className="admin-table__number">{format_price(order.totalPrice)}</td>
+                    <td>
+                      <div className="admin-table__actions">
+                        <Button
+                          variant="secondary"
+                          onClick={() => setDetailOrder(order)}
+                          aria-label={`주문 ${order.orderId} 상세`}
+                        >
+                          상세
+                        </Button>
+                        {isOrdered && (
+                          <>
+                            <Button
+                              variant="secondary"
+                              onClick={() => open_edit_form(order)}
+                              aria-label={`주문 ${order.orderId} 수정`}
+                            >
+                              수정
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              onClick={() => open_cancel_dialog(order)}
+                              aria-label={`주문 ${order.orderId} 취소`}
+                            >
+                              취소
+                            </Button>
+                          </>
+                        )}
+                        <Button
+                          variant="danger"
+                          onClick={() => open_delete_dialog(order)}
+                          aria-label={`주문 ${order.orderId} 삭제`}
+                        >
+                          삭제
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <OrderPagination
+          page={pageInfo.page}
+          totalPages={pageInfo.totalPages}
+          onChange={go_to_page}
+          disabled={isLoading}
+        />
+      </>
     )
   }
 
   return (
     <section>
-      <PageHeader title="주문 관리" description="접수된 주문을 최신순으로 확인하고 상태·배송 예정일·이메일로 찾습니다." />
+      <PageHeader title="주문 관리" description="접수된 주문을 최신순으로 10개씩 확인하고 상태·이메일·주소·배송 예정일 기간으로 찾습니다." />
       <OrderFilter onSearch={search} isSearching={isLoading} />
 
       {notice && (
