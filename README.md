@@ -122,7 +122,7 @@ ORDERED ──(매일 14:30, 배송 예정일이 오늘 이하인 주문)──�
 | 관리자용 상품 목록·상세 조회 (삭제 상품 포함, `isDeleted` 표시) | ✅ |
 | local 실행 시 기본 상품 자동 등록 (상품 테이블이 비어 있을 때만) | ✅ |
 | 관리자 상품 관리 화면 (React `/admin/products`, 목록·등록·수정·삭제) | 🟨 |
-| 주문 목록 조회 | ⬜ |
+| 주문 목록 조회 (검색·페이지네이션) | 🟨 |
 | 배송 상태 자동 전환 스케줄러 | 🟨 |
 | 관리자 로그인 API (`POST /api/admin/login`, 비밀번호 → 토큰) | 🟨 |
 | 관리자 API 토큰 검사 (`/api/admin/**` Bearer 토큰 보호, 만료) | 🟨 |
@@ -328,7 +328,7 @@ API 명세 기준 관리자 인증 1개, 상품 7개, 주문 6개입니다. **�
 | 상품 | 관리자용 상품 목록 | 관리자 | `GET` | `/api/admin/products` | 200 | 관리자 상품 관리 화면용. 삭제 상품 포함, `isDeleted` 표시 | ✅ 완료 (PR #16) | — |
 | 상품 | 관리자용 상품 상세 | 관리자 | `GET` | `/api/admin/products/{productId}` | 200 | 관리자 상세 화면용. 삭제 상품도 조회 | ✅ 완료 (PR #16) | — |
 | 주문 | 주문 생성 | 고객 | `GET` ⚠️ | `/api/orders` | 201 | 장바구니에서 주문 생성 · **Method 확인 필요** · 요청·응답 미확정 | ⬜ 미구현 | — |
-| 주문 | 주문 목록 조회 | 관리자 | `GET` | `/api/admin/orders` | 200 | 관리자 주문 목록 (status·deliveryDate·email 필터, 최신순) | 🟨 구현·테스트 통과 | — |
+| 주문 | 주문 목록 조회 | 관리자 | `GET` | `/api/admin/orders` | 200 | 관리자 주문 목록 (최신순, 10개씩 페이지. 필터: status, email·address 일부, deliveryDateFrom~To. 응답 { content, page, size, totalElements, totalPages }) | 🟨 구현·테스트 통과 | — |
 | 주문 | 주문 상세 조회 | 관리자 | `GET` | `/api/admin/orders/{orderId}` | 200 | 관리자 주문 1건 조회 | 🟨 구현·테스트 통과 | — |
 | 주문 | 주문 수정 | 관리자 | `PUT` | `/api/admin/orders/{orderId}` | 200 | 주소·우편번호·상품 목록 교체, ORDERED만, 같은 주소면 병합 | 🟨 구현·테스트 통과 | — |
 | 주문 | 주문 상태 변경 | 관리자 | `PUT` | `/api/admin/orders/{orderId}/status` | 200 | 수동 변경은 ORDERED→CANCELLED만 | 🟨 구현·테스트 통과 | — |
@@ -868,8 +868,8 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 |---|---|---|
 | 상품 이미지 | `image_path`를 활용한 원두 이미지 등록·표시 | ⬜ 미정 |
 | 통계 | 관리자용 판매 통계 | ⬜ 미정 |
-| 배포 | 백엔드·프론트 외부 배포 | ⬜ 미정 |
-
+| 배포 | 백엔드·프론트 외부 배포 | 🟨 |
+| 주문 검색·페이지네이션 | 이메일·주소 일부 검색, 배송일 기간 검색, 10개씩 페이지 | 🟨 |
 ---
 
 ## 13. 실행·검증 방법

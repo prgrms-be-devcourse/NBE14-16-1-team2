@@ -28,8 +28,15 @@ export function format_date_time(dateTime) {
   return String(dateTime).slice(0, 16).replace('T', ' ')
 }
 
-/** 관리자 주문 목록 (최신순). filters = { status, deliveryDate, email } 중 비어 있는 값은 보내지 않는다. */
-export function get_admin_orders(filters = {}) {
+/** 한 페이지에 보여 줄 주문 수 */
+export const orderPageSize = 10
+
+/**
+ * 관리자 주문 목록 (최신순, 페이지 단위).
+ * filters = { status, email, address, deliveryDateFrom, deliveryDateTo } 중 비어 있는 값은 보내지 않는다.
+ * 응답: { content: [주문...], page, size, totalElements, totalPages }
+ */
+export function get_admin_orders(filters = {}, page = 0) {
   const params = new URLSearchParams()
   Object.entries(filters).forEach(([key, value]) => {
     const trimmedValue = typeof value === 'string' ? value.trim() : value
@@ -37,13 +44,9 @@ export function get_admin_orders(filters = {}) {
       params.append(key, trimmedValue)
     }
   })
-  const query = params.toString()
-  return request_admin(query ? `${adminOrdersPath}?${query}` : adminOrdersPath)
-}
-
-/** 관리자 주문 상세 */
-export function get_admin_order(orderId) {
-  return request_admin(`${adminOrdersPath}/${orderId}`)
+  params.append('page', String(page))
+  params.append('size', String(orderPageSize))
+  return request_admin(`${adminOrdersPath}?${params.toString()}`)
 }
 
 /** 주문 수정 (전체 교체). orderForm: { address, zipcode, items: [{ productId, quantity }] } */

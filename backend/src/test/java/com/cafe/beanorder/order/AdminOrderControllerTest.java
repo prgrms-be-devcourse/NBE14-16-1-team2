@@ -60,21 +60,86 @@ class AdminOrderControllerTest {
                 .andExpect(jsonPath("$.code").value("ORDER_NOT_FOUND"));
     }
 
-    @Test
-    void get_orders_filters_and_sorts_latest_first() throws Exception {
-        save_order("a@test.com", LocalDateTime.of(2026, 11, 26, 10, 0), LocalDate.of(2026, 11, 26));
-        save_order("b@test.com", LocalDateTime.of(2026, 11, 26, 15, 0), LocalDate.of(2026, 11, 27));
-        save_order("a@test.com", LocalDateTime.of(2026, 11, 26, 16, 0), LocalDate.of(2026, 11, 27));
+        @Test
+    void get_orders_returns_page_latest_first() throws Exception {
+        for (int hour = 0; hour < 12; hour++) {
+            save_order("a@test.com", LocalDateTime.of(2026, 11, 26, hour, 0), LocalDate.of(2026, 11, 26));
+        }
 
+        // 첫 페이지: 최신 10개
         mockMvc.perform(get("/api/admin/orders"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].orderedAt").value("2026-11-26T16:00:00"));
+                .andExpect(jsonPath("$.content.length()").value(10))
+                .andExpect(jsonPath("$.content[0].orderedAt").value("2026-11-26T11:00:00"))
+                .andExpect(jsonPath("$.content[0].items.length()").value(2))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(12))
+                .andExpect(jsonPath("$.totalPages").value(2));
 
-        mockMvc.perform(get("/api/admin/orders").param("email", "a@test.com").param("deliveryDate", "2026-11-27"))
-                .andExpect(jsonPath("$.length()").value(1));
+        // 두 번째 페이지: 나머지 2개, 가장 오래된 주문이 마지막
+        mockMvc.perform(get("/api/admin/orders").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[1].orderedAt").value("2026-11-26T00:00:00"))
+                .andExpect(jsonPath("$.page").value(1));
+    }
+
+    @Test
+    void get_orders_searches_by_partial_email_address_and_date_range() throws Exception {
+        save_order_to("kim@cafe.com", "서울시 마포구 월드컵로 2", LocalDate.of(2026, 11, 26));
+        save_order_to("lee@cafe.com", "서울시 강남구 테헤란로 1", LocalDate.of(2026, 11, 27));
+        save_order_to("park@test.com", "부산시 해운대구 1", LocalDate.of(2026, 11, 28));
+
+        // 이메일 일부 (대소문자 구분 없음)
+        mockMvc.perform(get("/api/admin/orders").param("email", "CAFE"))
+                .andExpect(jsonPath("$.totalElements").value(2));
+
+        // 주소 일부
+        mockMvc.perform(get("/api/admin/orders").param("address", "강남"))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].email").value("lee@cafe.com"));
+
+        // 배송일 기간 (양쪽 포함)
+        mockMvc.perform(get("/api/admin/orders")
+                        .param("deliveryDateFrom", "2026-11-27")
+                        .param("deliveryDateTo", "2026-11-28"))
+                .andExpect(jsonPath("$.totalElements").value(2));
+
+        // 한쪽만 넣어도 됨
+        mockMvc.perform(get("/api/admin/orders").param("deliveryDateTo", "2026-11-26"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        // 조건 여러 개는 모두 만족해야 함
+        mockMvc.perform(get("/api/admin/orders").param("email", "cafe").param("deliveryDateFrom", "2026-11-27"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        // %는 "모든 글자"가 아니라 글자 그대로 찾음
+        mockMvc.perform(get("/api/admin/orders").param("email", "%"))
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void get_orders_rejects_invalid_paging_status_and_date_range() throws Exception {
+        mockMvc.perform(get("/api/admin/orders").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        mockMvc.perform(get("/api/admin/orders").param("size", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        mockMvc.perform(get("/api/admin/orders").param("size", "51"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 
         mockMvc.perform(get("/api/admin/orders").param("status", "ABC"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        mockMvc.perform(get("/api/admin/orders")
+                        .param("deliveryDateFrom", "2026-11-28")
+                        .param("deliveryDateTo", "2026-11-27"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
@@ -399,6 +464,16 @@ class AdminOrderControllerTest {
         entityManager.flush();
         entityManager.clear();
         return order;
+    }
+
+    private void save_order_to(String email, String address, LocalDate deliveryDate) {
+        Product colombia = Product.create("콜롬비아", 5000, null, Origin.COLOMBIA, null);
+        entityManager.persist(colombia);
+        Order order = Order.create(email, address, "06234", LocalDateTime.of(2026, 11, 26, 13, 0), deliveryDate);
+        order.add_order_item(colombia, 1);
+        entityManager.persist(order);
+        entityManager.flush();
+        entityManager.clear();
     }
 
     private Long save_product(String name, int price, boolean deleted) {
