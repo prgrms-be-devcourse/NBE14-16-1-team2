@@ -6,12 +6,31 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 
  // 14시 기준 배송일 계산 경계값 테스트.
 class DeliveryDateCalculatorTest {
 
     private final DeliveryDateCalculator calculator = new DeliveryDateCalculator();
+
+    // ── 경계값 표: 14:00:00 바로 앞뒤를 한 번에 검증 (테스트 리포트에 한 줄씩 표시) ──
+
+    @ParameterizedTest(name = "{0} 주문 → {1} 배송")
+    @CsvSource({
+        // 주문 시각,                         기대 배송일
+        "2026-11-27T00:00:00,                 2026-11-27",   // 하루 시작
+        "2026-11-27T13:59:59,                 2026-11-27",   // 14시 1초 전
+        "2026-11-27T13:59:59.999999999,       2026-11-27",   // 14시 직전 마지막 순간
+        "2026-11-27T14:00:00,                 2026-11-28",   // 정확히 14시 → 다음 날
+        "2026-11-27T14:00:00.000000001,       2026-11-28",   // 14시 직후
+        "2026-11-27T14:00:01,                 2026-11-28",   // 14시 1초 후
+        "2026-11-27T23:59:59.999999999,       2026-11-28"    // 하루 끝
+    })
+    void delivery_date_is_split_at_14_00(LocalDateTime orderedAt, LocalDate expectedDeliveryDate) {
+        assertThat(calculator.calculate_date(orderedAt)).isEqualTo(expectedDeliveryDate);
+    }
 
     // ── 핵심 경계: 13:59:59 vs 14:00:00 ──
 

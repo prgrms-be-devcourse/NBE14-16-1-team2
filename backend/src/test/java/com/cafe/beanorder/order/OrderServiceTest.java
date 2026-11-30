@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -21,6 +22,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.cafe.beanorder.global.error.BusinessException;
@@ -105,6 +107,75 @@ class OrderServiceTest {
 		// 💡 병합 대상도 '내일 배송' 그룹에서 찾아야 한다
 		verify(orderRepository).find_merge_targets_when_new_order(EMAIL, TODAY.plusDays(1), ADDRESS,
 			OrderStatus.ORDERED);
+	}
+
+	// ===== 배송 그룹 경계 시나리오: 두 주문을 이어서 넣었을 때 =====
+
+	@Test
+	void orders_at_13_59_59_and_14_00_00_with_same_email_and_address_are_not_merged() {
+		// 1) 13:59:59 주문 → 오늘 배송 그룹으로 새로 저장된다
+		OrderCreateResponse first = service_at(TODAY.atTime(13, 59, 59))
+			.create_order(request(ADDRESS, item(1L, 1)));
+		Order todayOrder = captured_saved_order();
+		// 💡 '오늘 배송' 그룹으로 물어볼 때만 방금 주문이 병합 대상으로 나오게 한다.
+		//    '내일 배송' 그룹은 set_up 의 기본 stub(any → 빈 목록)이 그대로 적용된다.
+		when(orderRepository.find_merge_targets_when_new_order(EMAIL, TODAY, ADDRESS, OrderStatus.ORDERED))
+			.thenReturn(List.of(todayOrder));
+
+		// 2) 1초 뒤 14:00:00, 같은 이메일·주소로 다시 주문
+		OrderCreateResponse second = service_at(TODAY.atTime(14, 0, 0))
+			.create_order(request(ADDRESS, item(1L, 2)));
+
+		assertThat(first.deliveryDate()).isEqualTo(TODAY);
+		assertThat(second.deliveryDate()).isEqualTo(TODAY.plusDays(1));
+		// 배송 그룹이 달라서 병합되지 않고 새 주문으로 저장된다
+		assertThat(second.merged()).isFalse();
+		verify(orderRepository, times(2)).save(any(Order.class));
+		verify(orderRepository).find_merge_targets_when_new_order(EMAIL, TODAY.plusDays(1), ADDRESS,
+			OrderStatus.ORDERED);
+		// 13:59:59 주문은 그대로 (수량 1)
+		assertThat(todayOrder.getOrderItems()).singleElement()
+			.extracting(OrderItem::getQuantity).isEqualTo(1);
+	}
+
+	@Test
+	void orders_at_13_00_00_and_13_59_59_with_same_email_and_address_are_merged() {
+		// 대조군: 둘 다 14시 전이면 같은 '오늘 배송' 그룹이라 합쳐진다
+		service_at(TODAY.atTime(13, 0, 0)).create_order(request(ADDRESS, item(1L, 1)));
+		Order todayOrder = captured_saved_order();
+		when(orderRepository.find_merge_targets_when_new_order(EMAIL, TODAY, ADDRESS, OrderStatus.ORDERED))
+			.thenReturn(List.of(todayOrder));
+
+		OrderCreateResponse second = service_at(TODAY.atTime(13, 59, 59))
+			.create_order(request(ADDRESS, item(1L, 2)));
+
+		assertThat(second.merged()).isTrue();
+		assertThat(second.deliveryDate()).isEqualTo(TODAY);
+		assertThat(second.items()).singleElement()
+			.extracting(OrderItemResponse::quantity).isEqualTo(3);
+		// 두 번째 주문은 저장되지 않고 첫 주문에 합쳐진다 (save 는 첫 주문 1번뿐)
+		verify(orderRepository, times(1)).save(any(Order.class));
+	}
+
+	@Test
+	void order_after_14_yesterday_and_order_before_14_today_share_delivery_group_and_are_merged() {
+		// 💡 자정을 넘는 경우: 주문 '날짜'가 달라도 배송 예정일이 같으면 같은 그룹이다
+		//    어제 15:00 주문 → 오늘 배송, 오늘 09:00 주문 → 오늘 배송
+		LocalDate yesterday = TODAY.minusDays(1);
+		Order yesterdayAfternoonOrder = Order.create(EMAIL, ADDRESS, "06234", yesterday.atTime(15, 0), TODAY);
+		yesterdayAfternoonOrder.add_order_item(colombia, 1);
+		when(orderRepository.find_merge_targets_when_new_order(EMAIL, TODAY, ADDRESS, OrderStatus.ORDERED))
+			.thenReturn(List.of(yesterdayAfternoonOrder));
+
+		OrderCreateResponse response = service_at(TODAY.atTime(9, 0))
+			.create_order(request(ADDRESS, item(2L, 1)));
+
+		assertThat(response.merged()).isTrue();
+		assertThat(response.deliveryDate()).isEqualTo(TODAY);
+		// 병합 결과는 먼저 들어온 주문 기준 (어제 15:00)
+		assertThat(response.orderedAt()).isEqualTo(yesterday.atTime(15, 0));
+		assertThat(response.items()).extracting(OrderItemResponse::productId).containsExactly(1L, 2L);
+		verify(orderRepository, never()).save(any(Order.class));
 	}
 
 	// ===== 병합 =====
@@ -206,6 +277,13 @@ class OrderServiceTest {
 	private OrderService service_at(LocalDateTime now) {
 		Clock clock = Clock.fixed(now.atZone(SEOUL).toInstant(), SEOUL);
 		return new OrderService(orderRepository, productRepository, new DeliveryDateCalculator(), clock);
+	}
+
+	/** 지금까지 save 된 주문 중 마지막 것을 꺼낸다. (Mock 이라 DB 대신 넘겨받은 객체를 그대로 확인) */
+	private Order captured_saved_order() {
+		ArgumentCaptor<Order> captor = ArgumentCaptor.forClass(Order.class);
+		verify(orderRepository, atLeastOnce()).save(captor.capture());
+		return captor.getValue();
 	}
 
 	private static OrderCreateRequest request(String address, OrderItemRequest... items) {
