@@ -128,6 +128,8 @@ ORDERED ──(매일 14:30, 배송 예정일이 오늘 이하인 주문)──�
 | 관리자 로그인 API (`POST /api/admin/login`, 비밀번호 → 토큰) | 🟨 |
 | 관리자 API 토큰 검사 (`/api/admin/**` Bearer 토큰 보호, 만료) | 🟨 |
 | 관리자 로그인 화면·토큰 저장·화면 보호·로그아웃 (React) | 🟨 ([7-5 프론트 인증 연동](#프론트-인증-연동-react)) |
+| (심화) 관리자 판매 통계 API (요약·일별·월별 매출, 많이 팔린 원두) | 🟨 ([7-8](#7-8-관리자-통계-api-심화)) |
+| (심화) 관리자 통계 화면 (React `/admin/stats`, 숫자 카드·막대그래프·Top 3) | 🟨 ([통계 화면](#통계-화면-react)) |
 
 ### 공통
 
@@ -334,6 +336,10 @@ API 명세 기준 관리자 인증 1개, 상품 7개, 주문 6개입니다. **�
 | 주문 | 주문 수정 | 관리자 | `PUT` | `/api/admin/orders/{orderId}` | 200 | 주소·우편번호·상품 목록 교체, ORDERED만, 같은 주소면 병합 | 🟨 구현·테스트 통과 | — |
 | 주문 | 주문 상태 변경 | 관리자 | `PUT` | `/api/admin/orders/{orderId}/status` | 200 | 수동 변경은 ORDERED→CANCELLED만 | 🟨 구현·테스트 통과 | — |
 | 주문 | 주문 삭제 | 관리자 | `DELETE` | `/api/admin/orders/{orderId}` | 204 | 실제 삭제(주문 상세 포함), 모든 상태 허용 | 🟨 구현·테스트 통과 | — |
+| 통계 (심화) | 기간 요약 | 관리자 | `GET` | `/api/admin/stats/summary` | 200 | 매출·주문 수·평균 주문 금액·상태별 주문 수·오늘 배송 ([7-8](#7-8-관리자-통계-api-심화)) | 🟨 구현·테스트 통과 | — |
+| 통계 (심화) | 일별 매출 | 관리자 | `GET` | `/api/admin/stats/daily-sales` | 200 | 기간의 모든 날짜, 주문 없는 날은 0 | 🟨 구현·테스트 통과 | — |
+| 통계 (심화) | 월별 매출 | 관리자 | `GET` | `/api/admin/stats/monthly-sales` | 200 | 1~12월, 주문 없는 달은 0 | 🟨 구현·테스트 통과 | — |
+| 통계 (심화) | 많이 팔린 원두 | 관리자 | `GET` | `/api/admin/stats/top-products` | 200 | 판매 수량 순위 (기본 Top 3) | 🟨 구현·테스트 통과 | — |
 
 - 상세 명세 링크는 확인된 링크가 없어 비워 두었습니다.
 - `/api/admin/**`는 로그인 API(`POST /api/admin/login`)를 제외하고 모두 **`Authorization: Bearer {token}`이 필요**합니다. 앞으로 만드는 관리자 API도 `/api/admin/` 아래에 두면 별도 설정 없이 보호됩니다. ([7-5](#7-5-관리자-인증))
@@ -674,12 +680,14 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 
 `ProductDataInitializer`가 서버 시작 시 **상품 테이블이 비어 있을 때만** 아래 상품을 넣습니다. 재시작해도 중복되지 않으며, test 프로필에서는 동작하지 않습니다. 기본 상품으로 다시 시작하려면 서버를 끄고 `backend/data` 폴더를 지운 뒤 다시 실행합니다.
 
-| 상품명 | 가격 | 원산지 |
-|---|---|---|
-| Colombia Narino | 5,000 | `COLOMBIA` |
-| Brazil Serra Do Caparao | 6,000 | `BRAZIL` |
-| Colombia Quindio | 8,000 | `COLOMBIA` |
-| Ethiopia Sidamo | 7,000 | `ETHIOPIA` |
+| 상품명 | 가격 | 원산지 | 이미지 경로 |
+|---|---|---|---|
+| Colombia Narino | 5,000 | `COLOMBIA` | `/images/products/colombia-narino.jpg` |
+| Brazil Serra Do Caparao | 6,000 | `BRAZIL` | `/images/products/brazil-serra-do-caparao.jpg` |
+| Colombia Quindio | 8,000 | `COLOMBIA` | `/images/products/colombia-quindio.jpg` |
+| Ethiopia Sidamo | 7,000 | `ETHIOPIA` | `/images/products/ethiopia-sidamo.jpg` |
+
+- 이미지 파일은 `frontend/public/images/products/`에 있습니다 (PR #27). 이미 기본 상품이 들어간 로컬 DB에는 이미지 경로가 없으니, 사진을 보려면 위 방법으로 `backend/data`를 지우고 다시 실행합니다.
 
 #### 상품 화면 (React)
 
@@ -765,6 +773,81 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 - 장바구니는 새로고침하면 비워집니다 (서버·브라우저 저장소에 보관하지 않음).
 - 주문 중 상품이 삭제돼 404가 오면 고객용 안내로 바꿔 보여 주고 상품 목록을 다시 불러옵니다.
 
+### 7-8. 관리자 통계 API (심화)
+
+> 🟨 구현·테스트 통과, 리뷰 전 (`feature/admin-stats`). [12. 심화 과제](#12-심화-과제)의 "관리자 통계 대시보드"용 API와 화면입니다 ([통계 화면](#통계-화면-react)).
+
+구현 위치: `backend/src/main/java/com/cafe/beanorder/stats/`. 주문 데이터를 **읽어서 집계만** 하고 주문·상품 데이터는 바꾸지 않습니다. `/api/admin/**` 아래라 관리자 토큰이 필요합니다.
+
+#### 집계 기준
+
+| 항목 | 기준 |
+|---|---|
+| 매출에 넣는 주문 | `ORDERED`·`SHIPPING`·`DELIVERED` (**취소 `CANCELLED`는 제외**) |
+| 매출 금액 | **주문 당시 단가 × 수량** (`order_item.order_price`). 상품 가격을 바꾸거나 상품을 삭제해도 과거 매출은 그대로 |
+| 날짜 | **주문 시각**(`ordered_at`, Asia/Seoul) 기준 |
+| 기간 | `from`·`to`(`yyyy-MM-dd`, 두 날짜 포함). 없으면 **오늘까지 최근 30일**, 최대 366일 |
+| 삭제된 상품 | 판매 기록이 있으면 순위에 포함하고 `isDeleted: true`로 표시 |
+
+#### API
+
+| API | 파라미터 (모두 선택) | 응답 |
+|---|---|---|
+| `GET /api/admin/stats/summary` | `from`, `to` | `from`, `to`(적용된 기간), `totalSales`, `orderCount`, `averageOrderAmount`(원 단위 내림), `itemQuantity`, `statusCounts`(`ordered`·`shipping`·`delivered`·`cancelled`, 취소 포함), `todayDelivery`(배송 예정일이 오늘인 주문의 `date`·`orderCount`·`sales`, 취소 제외, 기간과 무관) |
+| `GET /api/admin/stats/daily-sales` | `from`, `to` | `[{ date, orderCount, sales }]` 기간의 모든 날짜 오름차순, 주문 없는 날은 0 |
+| `GET /api/admin/stats/monthly-sales` | `year` (기본 올해, 2000~2100) | `[{ month, orderCount, sales }]` 1~12월, 주문 없는 달은 0 |
+| `GET /api/admin/stats/top-products` | `from`, `to`, `limit` (기본 3, 1~10) | `[{ rank, productId, productName, origin, isDeleted, quantity, sales }]` 판매 수량 → 매출 → 상품 ID 순 |
+
+응답 예시 (`/summary`)
+
+```json
+{
+  "from": "2026-11-01", "to": "2026-11-30",
+  "totalSales": 59000, "orderCount": 3, "averageOrderAmount": 19666, "itemQuantity": 9,
+  "statusCounts": { "ordered": 3, "shipping": 0, "delivered": 0, "cancelled": 0 },
+  "todayDelivery": { "date": "2026-11-30", "orderCount": 3, "sales": 59000 }
+}
+```
+
+#### 오류
+
+| 상황 | 응답 |
+|---|---|
+| `from`이 `to`보다 늦음, 기간 366일 초과, 날짜 형식 오류, `limit`·`year` 범위 밖 | 400 `INVALID_INPUT` |
+| 관리자 토큰 없음·만료 | 401 `UNAUTHORIZED` |
+
+| 클래스 | 역할 |
+|---|---|
+| `AdminStatsController` | 통계 API 4개 |
+| `StatsService` | 기간 기본값·검사, 빈 날짜·빈 달을 0으로 채우기, 순위 붙이기 |
+| `StatsRepository` | 집계 쿼리 (`group by` 날짜·월·상품·상태, `sum`, `count`). 주문 저장용 `OrderRepository`와 분리한 읽기 전용 Repository |
+| `SalesSummaryResponse`, `DailySalesResponse`, `MonthlySalesResponse`, `TopProductResponse` | 응답 (record) |
+
+#### 통계 화면 (React)
+
+> 🟨 구현, 리뷰 전 (`feature/admin-stats`). 관리자 메뉴의 "통계"(`/admin/stats`). 관리자 보호 라우트 안에 있어 로그인하지 않으면 `/admin/login`으로 이동합니다.
+
+| 영역 | 사용 API | 내용 |
+|---|---|---|
+| 기간 선택 | — | 최근 7일 / 최근 30일(기본). 월 단위 실적은 아래 월별 매출로 확인. 바꾸면 아래 요약·일별·Top 3를 다시 불러옴 |
+| 숫자 카드 | `/summary` | 총매출(판매 수량), 주문 수, 평균 주문 금액, 오늘 배송 예정(건수·금액) |
+| 일별 매출 | `/daily-sales` | 막대그래프. 마우스를 올리면 날짜·주문 수·금액. 판매가 없으면 안내 |
+| 많이 팔린 원두 Top 3 | `/top-products` | 순위·상품명·원산지·판매 수량·매출. 삭제된 상품은 "판매 중지" 배지 |
+| 주문 상태 | `/summary` | 상태별 주문 수 (취소 포함) |
+| 월별 매출 | `/monthly-sales` | 1~12월 막대그래프, 연도 앞뒤 이동 (올해 이후는 이동 불가) |
+
+| 파일 | 역할 |
+|---|---|
+| `src/api/statsApi.js` | 통계 API 4개 호출(`request_admin`), 기간 선택지·날짜 계산 |
+| `src/pages/admin/AdminStatsPage.jsx` | 통계 화면 |
+| `src/components/stats/StatCard.jsx` | 숫자 카드 |
+| `src/components/stats/BarChart.jsx` | CSS 막대그래프 (차트 라이브러리 없음). 화면 읽기 도구용 숨김 표 포함 |
+| `src/components/stats/useAsyncData.js` | 기간·연도가 바뀌면 다시 불러오기, 로딩·오류·다시 시도 (401은 오류로 표시하지 않음) |
+| `src/styles/stats.css` | 통계 화면 스타일 (`index.css`에서 import) |
+
+- 관리자 메뉴(`AdminLayout.jsx`)에 "통계"를, 라우트(`App.jsx`)의 관리자 보호 구역에 `stats`를 한 줄씩 추가했습니다.
+- 표·배지는 공용 `.admin-table`(product.css), `.status-badge`를 같이 씁니다.
+
 ---
 
 ## 8. 실제 프로젝트 구조
@@ -784,6 +867,7 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │       │   ├── product/                            # Product, Origin, 상품 Controller(고객·관리자)·Service·Repository·DTO, ProductDataInitializer
 │       │   ├── order/                              # Order, OrderItem, OrderStatus (엔티티만, API 없음)
 │       │   ├── admin/                              # AdminLoginController, AdminAuthService, AdminTokenStore, AdminAuthProperties 등 (관리자 로그인·토큰)
+│       │   ├── stats/                              # (심화) 관리자 통계: AdminStatsController, StatsService, StatsRepository(집계 쿼리), 응답 DTO
 │       │   └── global/
 │       │       ├── config/                         # CorsConfig, CorsProperties, JpaAuditingConfig
 │       │       ├── error/                          # ErrorResponse, ErrorCode, BusinessException, GlobalExceptionHandler, DomainPreconditions
@@ -795,6 +879,7 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │           ├── java/com/cafe/beanorder/
 │           │   ├── BeanOrderApplicationTests.java
 │           │   ├── product/                        # 상품 엔티티·API(보안 필터 포함)·기본 상품 등록 테스트
+│           │   ├── stats/StatsApiTest.java         # 통계 집계(취소 제외·주문 당시 가격·빈 날짜 0·순위)·입력 검사·인증 테스트
 │           │   ├── order/OrderEntityTest.java      # 주문·상세 관계, 스냅샷, 금액, FK 삭제 규칙
 │           │   ├── support/MutableTestClock.java   # 테스트용 시간 제어 Clock
 │           │   ├── admin/                          # 관리자 인증 통합·실서버·설정 실패·토큰 저장소 테스트
@@ -816,7 +901,8 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │       │   ├── apiClient.js                        # 공통 요청 request_api, ApiError (VITE_API_BASE_URL)
 │       │   ├── adminApi.js                         # login_admin, 관리자 요청 request_admin (Bearer 토큰·401 처리)
 │       │   ├── productApi.js                       # 상품 API 호출, 원산지 선택지·가격 표시
-│       │   └── customerApi.js                      # 고객 주문 생성 create_order (POST /api/orders)
+│       │   ├── customerApi.js                      # 고객 주문 생성 create_order (POST /api/orders)
+│       │   └── statsApi.js                         # (심화) 관리자 통계 API 호출, 기간 계산
 │       ├── auth/
 │       │   ├── adminTokenStorage.js                # 관리자 토큰 저장·조회·삭제 (sessionStorage)
 │       │   ├── AdminAuthProvider.jsx / adminAuthContext.js  # 인증 상태, useAdminAuth()
@@ -829,7 +915,8 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │       │   ├── layout.css                          # 고객·관리자 레이아웃
 │       │   ├── components.css                      # 공통 UI 컴포넌트
 │       │   ├── product.css                         # 상품 카드·관리자 상품 표·폼
-│       │   └── checkout.css                        # 고객 2단 배치·장바구니·주문 폼·주문 결과
+│       │   ├── checkout.css                        # 고객 2단 배치·장바구니·주문 폼·주문 결과
+│       │   └── stats.css                           # (심화) 통계 화면: 숫자 카드·막대그래프
 │       ├── layouts/
 │       │   ├── CustomerLayout.jsx                  # 고객: 공지 바·헤더·본문·푸터
 │       │   └── AdminLayout.jsx                     # 관리자: 헤더(로그아웃)·메뉴(활성 표시)·본문
@@ -846,13 +933,17 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 │       │   ├── CartPanel.jsx                       # 장바구니 목록·수량·합계
 │       │   ├── CustomerOrderForm.jsx               # 고객 주문 폼 (이메일·주소·우편번호 검증)
 │       │   └── OrderResult.jsx                     # 주문 완료·병합 안내
+│       ├── components/stats/                       # (심화) 통계 화면 전용
+│       │   ├── StatCard.jsx / BarChart.jsx         # 숫자 카드, CSS 막대그래프
+│       │   └── useAsyncData.js                     # 기간·연도별 불러오기 훅
 │       └── pages/
 │           ├── CustomerPage.jsx                    # /customer (원두 상품 목록·장바구니·주문)
 │           ├── NotFoundPage.jsx                    # 404
 │           ├── admin/
 │           │   ├── AdminLoginPage.jsx              # /admin/login (헤더·메뉴 없는 단독 화면)
 │           │   ├── AdminProductsPage.jsx           # /admin/products (상품 목록·등록·수정·삭제)
-│           │   └── AdminOrdersPage.jsx             # /admin/orders
+│           │   ├── AdminOrdersPage.jsx             # /admin/orders
+│           │   └── AdminStatsPage.jsx              # /admin/stats (심화, 통계)
 │           └── dev/UiGuidePage.jsx                 # /ui-guide (개발 서버 전용, 배포 빌드 제외)
 ├── .gitignore
 └── README.md
@@ -938,7 +1029,7 @@ await request_admin(`/api/admin/products/${productId}`, { method: 'PUT', body: p
 | 후보 | 내용 | 상태 |
 |---|---|---|
 | 상품 이미지 | `image_path`를 활용한 원두 이미지 등록·표시 | ⬜ 미정 |
-| 통계 | 관리자용 판매 통계 | ⬜ 미정 |
+| 통계 | 관리자용 판매 통계 (일별·월별 매출, 많이 팔린 원두 Top 3 등) | 🟨 API·화면 구현 (`feature/admin-stats`, 담당 A, 리뷰 전) ([7-8](#7-8-관리자-통계-api-심화)) |
 | 배포 | 백엔드·프론트 외부 배포 | 🟨 |
 | 주문 검색·페이지네이션 | 이메일·주소 일부 검색, 배송일 기간 검색, 10개씩 페이지 | 🟨 |
 | 비즈니스 로직 테스트 자동화 | 14시 배송 그룹 분리·주문 병합 단위 테스트, 경계값 테스트 (JUnit5 + Mockito) | 🟨 리뷰 전 (`feature/order-domain-test`) |
@@ -1143,6 +1234,32 @@ test 프로필 H2 인메모리 DB와 `EntityManager`로 검증했습니다. 물�
 | 서버 오류 | API 직접 호출로 400 `INVALID_INPUT`·404 `PRODUCT_NOT_FOUND` 응답 확인. 화면 표시는 브라우저에서 `fetch`를 임시로 바꿔 404·연결 실패를 흉내 내 확인 (오류 문구 표시, 장바구니·입력값 유지) |
 | 모바일 375px | 상품 → 장바구니 → 주문 폼 세로 배치, 페이지 가로 스크롤 없음, 주문 후 결과 안내로 포커스·화면 이동 |
 
+### 관리자 통계 API 검증 결과 (`feature/admin-stats`, 2026-11-30, Windows 11)
+
+| 항목 | 결과 |
+|---|---|
+| `gradlew.bat clean build` | 성공, **테스트 188개 통과** (기존 171개 + 통계 17개). 주문 비즈니스 로직 테스트(PR #28) 반영 후 기준 |
+| 요약 | 취소 주문 제외, 주문 후 상품 가격을 올려도 주문 당시 가격으로 매출 계산, 배송 중 주문도 매출에 포함, 오늘 배송 집계(취소 제외), 기간 없으면 최근 30일, 주문 없는 기간은 0 |
+| 일별·월별 | 주문 없는 날·달을 0으로 채움, 월별은 항상 12개 |
+| 많이 팔린 원두 | 수량 → 매출 순 정렬, 취소 주문 제외, `limit` 적용, 삭제된 상품은 `isDeleted: true`로 포함, 주문 없는 기간은 빈 목록 |
+| 입력 검사·인증 | 잘못된 기간·날짜 형식·`limit`·`year` 400, 토큰 없이 4개 API 모두 401 |
+| 실행 서버 (local 프로필 + 인메모리 DB) | 주문 생성 API로 주문 3건 생성 후 요약(매출 59,000·주문 3·평균 19,666·수량 9)·일별 30일·월별 12개월·Top 3(수량 같으면 매출 큰 순) 확인, 토큰 없이 401, 잘못된 기간 400 |
+
+### 관리자 통계 화면 검증 결과 (`feature/admin-stats`, 2026-11-30, Windows 11)
+
+백엔드는 local 프로필 + 인메모리 DB로, 프론트는 `npm run dev`로 실행해 브라우저에서 확인했습니다. 주문 생성 API로 주문 4건을 만들고 1건을 취소했습니다.
+
+| 항목 | 결과 |
+|---|---|
+| `npm run lint` / `npm run build` | 경고 0 / 성공 (관리자 주문 화면 PR #23 반영 후 기준) |
+| 접근 제한 | 로그인하지 않거나 토큰이 무효하면 `/admin/stats` → `/admin/login`으로 이동, 관리자 메뉴에 "통계" 표시 |
+| 숫자 카드 | 총매출 59,000원·주문 3건·평균 19,666원·판매 수량 9개 (취소 1건 제외, API 값과 일치) |
+| 기간 선택 | 최근 7일로 바꾸면 기간 문구·일별 막대(7개)가 바뀜, 선택한 버튼 표시(`aria-pressed`) |
+| Top 3·주문 상태 | 수량이 같은 두 상품은 매출 큰 순, 주문 상태 주문 완료 3·취소 1 |
+| 월별 매출 | 올해 11월 막대 표시, 이전 해로 이동하면 "판매가 없습니다" 안내 |
+| 화면 폭 | 중간 폭에서 숫자 카드 2×2, 일별 날짜 글자가 잘리지 않음, 페이지 가로 스크롤 없음 |
+| 한계 | 주문 생성 API는 오늘 날짜로만 주문을 만들어, 여러 날짜에 걸친 그래프는 자동 테스트(StatsApiTest)로만 확인 |
+
 ---
 
 ## 14. 남은 결정 사항
@@ -1166,7 +1283,7 @@ test 프로필 H2 인메모리 DB와 `EntityManager`로 검증했습니다. 물�
 | 삭제된 상품 수정·재삭제 응답 | **임시 404** `PRODUCT_NOT_FOUND` (409 등 다른 코드로 할지 팀 확정 필요) |
 | 상품 목록 정렬·페이지 나누기 | **임시** `productId` 오름차순, 페이지 나누기 없음 |
 | 상품 수정 방식 | **확정** `PUT` 전체 교체 (노션 API 명세 표와 일치, 빠진 선택 필드는 `null`) |
-| 기본 상품 목록 (이름·가격·설명·이미지) | **임시** 4개 ([7-6](#7-6-상품-api)), 이미지 경로 없음 |
+| 기본 상품 목록 (이름·가격·설명·이미지) | **임시** 4개 ([7-6](#7-6-상품-api)), 이미지 포함 (`frontend/public/images/products/`, PR #27) |
 | 주문 상태 전환 메서드 (취소·배송 시작·배송 완료) | **미구현** (전환 규칙 확정 후 추가) |
 | `status` DB 기본값·가격·수량 DB CHECK 제약 추가 여부 | **미확정** (현재 애플리케이션에서만 보장) |
 | WBS 2.4 담당·일정 | 미확인 |
