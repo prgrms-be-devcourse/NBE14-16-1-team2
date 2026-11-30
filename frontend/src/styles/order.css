@@ -91,3 +91,18 @@
 .order-form__item-row > .field:nth-child(2) {
   flex: 0 0 96px;
 }
+
+/* ===== 검색 결과 건수 · 페이지 이동 ===== */
+.order-summary {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.order-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+  margin-top: var(--space-5);
+}

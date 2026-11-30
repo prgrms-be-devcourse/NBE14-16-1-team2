@@ -5,13 +5,17 @@ import com.cafe.beanorder.global.error.ErrorCode;
 import com.cafe.beanorder.product.Product;
 import com.cafe.beanorder.product.ProductRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -22,11 +26,30 @@ public class AdminOrderService {
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
 
-    // 목록: 조건으로 찾아서 → 하나씩 포장
-    public List<OrderResponse> get_orders(OrderStatus status, LocalDate deliveryDate, String email) {
-        return orderRepository.search_orders(status, deliveryDate, email).stream()
+    // 목록: 조건에 맞는 주문 번호를 한 페이지만큼 고르고 → 그 주문들을 상품과 함께 가져와 → 하나씩 포장 (최신순)
+    public OrderPageResponse get_orders(OrderStatus status, String email, String address,
+                                        LocalDate deliveryDateFrom, LocalDate deliveryDateTo, int page, int size) {
+        if (deliveryDateFrom != null && deliveryDateTo != null && deliveryDateFrom.isAfter(deliveryDateTo)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "배송 예정일 시작일이 종료일보다 늦습니다.");
+        }
+
+        Page<Long> orderIdPage = orderRepository.search_order_ids(status, to_like_pattern(email),
+                to_like_pattern(address), deliveryDateFrom, deliveryDateTo, PageRequest.of(page, size));
+
+        List<Long> orderIds = orderIdPage.getContent();
+        Map<Long, Order> ordersById = new HashMap<>();
+        if (!orderIds.isEmpty()) {
+            for (Order order : orderRepository.find_all_with_items(orderIds)) {
+                ordersById.put(order.getId(), order);
+            }
+        }
+
+        // 2단계 조회는 순서를 보장하지 않으므로, 1단계에서 고른 번호 순서(최신순)대로 다시 줄 세운다
+        List<OrderResponse> content = orderIds.stream()
+                .map(ordersById::get)
                 .map(OrderResponse::from)
                 .toList();
+        return OrderPageResponse.of(content, orderIdPage);
     }
 
     // 상세: 번호로 찾아서 → 없으면 404 → 있으면 포장
@@ -95,6 +118,18 @@ public class AdminOrderService {
     private Order find_order(Long orderId) {
         return orderRepository.findById(orderId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+    }
+
+    // 검색어 → like 패턴. 비어 있으면 '%'(전부). 대소문자 구분 없이 찾고, %·_·\ 는 글자 그대로 찾도록 앞에 \ 를 붙인다
+    private static String to_like_pattern(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return "%";
+        }
+        String escapedKeyword = keyword.trim().toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return "%" + escapedKeyword + "%";
     }
 
     // 공통: 없거나 삭제된 상품이면 404 (고객에게 안 보이는 상품은 주문에도 못 넣음)
