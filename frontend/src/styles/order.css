@@ -1,0 +1,31 @@
+/* 관리자 주문 화면: 검색 조건, 주문 상태 표시 (표는 product.css의 .admin-table을 같이 쓴다) */
+
+/* ===== 검색 조건 ===== */
+.order-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-end;
+  margin-bottom: var(--space-6);
+}
+
+.order-filter .field {
+  flex: 1 1 180px;
+}
+
+.order-filter__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* ===== 주문 상태 (기본 모양은 .status-badge) ===== */
+.status-badge--ordered {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.status-badge--cancelled {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
