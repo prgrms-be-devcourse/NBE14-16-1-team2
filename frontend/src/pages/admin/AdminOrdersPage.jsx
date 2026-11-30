@@ -1,4 +1,6 @@
-import { EmptyState, ErrorState, LoadingState, PageHeader } from '../../components/common/index.js'
+import { useState } from 'react'
+import { Button, EmptyState, ErrorState, LoadingState, PageHeader } from '../../components/common/index.js'
+import OrderDetailModal from '../../components/order/OrderDetailModal.jsx'
 import OrderFilter from '../../components/order/OrderFilter.jsx'
 import useOrderList from '../../components/order/useOrderList.js'
 import { format_date_time, get_order_status_label } from '../../api/orderApi.js'
@@ -11,6 +13,9 @@ import { format_price } from '../../api/productApi.js'
  */
 function AdminOrdersPage() {
   const { orders, isLoading, loadError, search, reload } = useOrderList()
+
+  // 상세 창에 띄울 주문. null이면 창이 닫힘
+  const [detailOrder, setDetailOrder] = useState(null)
 
   function render_content() {
     if (loadError) {
@@ -40,6 +45,7 @@ function AdminOrdersPage() {
               <th scope="col" className="admin-table__number">
                 합계
               </th>
+              <th scope="col">관리</th>
             </tr>
           </thead>
           <tbody>
@@ -56,6 +62,17 @@ function AdminOrdersPage() {
                   </span>
                 </td>
                 <td className="admin-table__number">{format_price(order.totalPrice)}</td>
+                <td>
+                  <div className="admin-table__actions">
+                    <Button
+                      variant="secondary"
+                      onClick={() => setDetailOrder(order)}
+                      aria-label={`주문 ${order.orderId} 상세`}
+                    >
+                      상세
+                    </Button>
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -69,6 +86,8 @@ function AdminOrdersPage() {
       <PageHeader title="주문 관리" description="접수된 주문을 최신순으로 확인하고 상태·배송 예정일·이메일로 찾습니다." />
       <OrderFilter onSearch={search} isSearching={isLoading} />
       {render_content()}
+
+      {detailOrder && <OrderDetailModal order={detailOrder} onClose={() => setDetailOrder(null)} />}
     </section>
   )
 }
