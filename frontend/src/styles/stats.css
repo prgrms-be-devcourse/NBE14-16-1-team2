@@ -148,6 +148,16 @@
   min-height: 0;
 }
 
+/* 일별 막대는 날짜 칸 가운데에 배치하고, 7일 조회에서도 지나치게 넓어지지 않게 한다. */
+[aria-labelledby="daily-sales-title"] .bar-chart__track {
+  justify-content: center;
+}
+
+[aria-labelledby="daily-sales-title"] .bar-chart__bar {
+  width: 60%;
+  max-width: 32px;
+}
+
 /* 막대가 좁아도 날짜가 잘리지 않도록 글자는 막대 폭을 넘어 가운데로 넘친다 (labelEvery로 간격을 둔다) */
 .bar-chart__label {
   align-self: center;
