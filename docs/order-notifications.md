@@ -230,7 +230,7 @@ Railway: 프로젝트 → 백엔드 서비스 → **Variables** → `New Variabl
 
 ## 6. 로컬 검증 방법
 
-1. 백엔드 실행 (`backend` 폴더, local 프로필 비밀번호 `admin`)
+1. 백엔드 실행 (`backend` 폴더, 관리자 비밀번호는 `config/local-admin.properties`)
    ```powershell
    .\gradlew.bat bootRun
    ```
@@ -238,7 +238,7 @@ Railway: 프로젝트 → 백엔드 서비스 → **Variables** → `New Variabl
    ```powershell
    npm.cmd run dev
    ```
-3. http://localhost:5173/admin/login 에서 `admin`으로 로그인 → 상품 관리 화면에 머무름
+3. http://localhost:5173/admin/login 에서 로컬 관리자 비밀번호로 로그인 → 상품 관리 화면에 머무름
 4. 다른 창에서 http://localhost:5173/customer 로 주문 → 관리자 화면 오른쪽 아래에 "새 주문이 접수되었습니다" 팝업
 5. 같은 이메일·주소로 한 번 더 주문 → "추가 주문이 접수되었습니다" + "기존 주문에 병합"
 6. "주문 확인" → 주문 관리 화면으로 이동해 해당 주문 상세가 열림

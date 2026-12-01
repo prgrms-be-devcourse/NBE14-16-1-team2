@@ -27,6 +27,7 @@ npm-debug.log*
 .env.*
 !.env.example
 backend/config/local-db.properties
+backend/config/local-admin.properties
 
 ### H2 DB 파일 ###
 backend/data/

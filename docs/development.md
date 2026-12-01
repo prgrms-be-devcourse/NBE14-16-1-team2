@@ -20,7 +20,7 @@
 | 이름 | 위치 | 기본값·용도 |
 |---|---|---|
 | `LOCAL_DB_PASSWORD` | 백엔드 환경변수 또는 `backend/config/local-db.properties` | 로컬 H2 비밀번호. 기존 DB 생성 시의 값과 일치해야 함 |
-| `ADMIN_PASSWORD` | 백엔드 환경변수 | `local`만 기본 `admin`, 그 외 프로필에서는 필수 |
+| `ADMIN_PASSWORD` | 백엔드 환경변수 또는 `backend/config/local-admin.properties`(local 프로필) | 필수, 기본값 없음. 값은 Git·문서·메신저에 적지 않음 |
 | `APP_ADMIN_TOKEN_TTL` | 백엔드 환경변수 | 기본 `1h`, 예: `30m`, `2h` |
 | `APP_ADMIN_MAX_ACTIVE_TOKENS` | 백엔드 환경변수 | 기본 100개, 초과 시 가장 먼저 만료될 토큰부터 제거 |
 | `CORS_ALLOWED_ORIGINS` | 백엔드 환경변수 | 기본 `http://localhost:5173,http://127.0.0.1:5173`, 쉼표 구분. 지정하면 기본 목록 전체를 교체 |
@@ -34,8 +34,9 @@ H2 비밀번호를 바꿔도 기존 DB 파일의 비밀번호가 자동으로 �
 ### macOS·Linux
 
 ```bash
-# backend/ — 최초 1회 복사 후 LOCAL_DB_PASSWORD 설정
+# backend/ — 최초 1회 복사 후 LOCAL_DB_PASSWORD·ADMIN_PASSWORD 설정
 cp config/local-db.properties.example config/local-db.properties
+cp config/local-admin.properties.example config/local-admin.properties   # ADMIN_PASSWORD 설정
 chmod +x gradlew
 ./gradlew bootRun
 ```

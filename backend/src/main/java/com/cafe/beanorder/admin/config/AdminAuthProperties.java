@@ -21,7 +21,7 @@ public record AdminAuthProperties(String password, Duration tokenTtl, Integer ma
 	public AdminAuthProperties {
 		if (password == null || password.isBlank()) {
 			throw new IllegalStateException(
-					"관리자 비밀번호가 설정되지 않았습니다. 환경변수 ADMIN_PASSWORD 를 설정한 뒤 서버를 시작하세요.");
+					"관리자 비밀번호가 설정되지 않았습니다. 환경변수 ADMIN_PASSWORD 를 설정한 뒤 서버를 시작하세요. (local 프로필은 config/local-admin.properties 도 가능)");
 		}
 		if (tokenTtl == null || tokenTtl.isZero() || tokenTtl.isNegative()) {
 			throw new IllegalStateException("app.admin.token-ttl 은 0보다 커야 합니다.");

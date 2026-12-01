@@ -207,11 +207,13 @@ cd NBE14-16-1-team2
 cd backend
 # 최초 1회: 파일을 복사한 뒤 LOCAL_DB_PASSWORD 값을 설정합니다.
 Copy-Item config\local-db.properties.example config\local-db.properties
+# 최초 1회: 파일을 복사한 뒤 ADMIN_PASSWORD(관리자 비밀번호) 값을 정합니다.
+Copy-Item config\local-admin.properties.example config\local-admin.properties
 .\gradlew.bat bootRun
 ```
 
 - 기본 API 주소: `http://localhost:8080`
-- 로컬 관리자 비밀번호: `admin` (`ADMIN_PASSWORD` 환경변수로 변경 가능)
+- 로컬 관리자 비밀번호: `config/local-admin.properties`의 `ADMIN_PASSWORD` 값 (Git 제외, 각자 PC에서 지정). 이 파일과 환경변수가 모두 없으면 서버가 시작되지 않습니다.
 - H2 파일: `backend/data/bean-order.mv.db`. 처음 실행할 때 상품이 없으면 기본 상품 4개를 등록합니다.
 - `local-db.properties`가 이미 있다면 다시 복사하지 않습니다. 기존 H2 파일의 비밀번호와 설정값을 일치시켜야 합니다.
 
