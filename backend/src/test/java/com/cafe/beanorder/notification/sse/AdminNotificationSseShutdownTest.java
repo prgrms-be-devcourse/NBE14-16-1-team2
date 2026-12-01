@@ -15,7 +15,7 @@ import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import com.cafe.beanorder.BeanOrderApplication;
-import com.cafe.beanorder.admin.AdminTokenStore;
+import com.cafe.beanorder.admin.token.AdminTokenStore;
 
 /**
  * 관리자 SSE 연결이 열려 있어도 서버 종료(graceful shutdown)가 기본 대기 시간(30초)까지 늘어지지 않는지.

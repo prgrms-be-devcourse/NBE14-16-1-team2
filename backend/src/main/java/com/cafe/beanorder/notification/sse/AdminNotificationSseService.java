@@ -14,7 +14,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import com.cafe.beanorder.admin.AdminTokenStore;
+import com.cafe.beanorder.admin.token.AdminTokenStore;
 import com.cafe.beanorder.global.error.BusinessException;
 import com.cafe.beanorder.global.error.ErrorCode;
 import com.cafe.beanorder.notification.NotificationConfig;

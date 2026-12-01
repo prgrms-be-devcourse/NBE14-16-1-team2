@@ -32,13 +32,13 @@ import org.springframework.web.context.WebApplicationContext;
 import com.cafe.beanorder.global.error.BusinessException;
 import com.cafe.beanorder.notification.discord.DiscordWebhookClient;
 import com.cafe.beanorder.notification.sse.AdminNotificationSseService;
-import com.cafe.beanorder.order.OrderCreateRequest;
-import com.cafe.beanorder.order.OrderItemRequest;
-import com.cafe.beanorder.order.OrderRepository;
-import com.cafe.beanorder.order.OrderService;
-import com.cafe.beanorder.product.Origin;
-import com.cafe.beanorder.product.Product;
-import com.cafe.beanorder.product.ProductRepository;
+import com.cafe.beanorder.order.dto.request.OrderCreateRequest;
+import com.cafe.beanorder.order.dto.request.OrderItemRequest;
+import com.cafe.beanorder.order.repository.OrderRepository;
+import com.cafe.beanorder.order.service.OrderService;
+import com.cafe.beanorder.product.entity.Origin;
+import com.cafe.beanorder.product.entity.Product;
+import com.cafe.beanorder.product.repository.ProductRepository;
 
 import tools.jackson.databind.json.JsonMapper;
 
