@@ -92,7 +92,7 @@ function AdminStatsPage() {
             value={format_price(summary.totalSales)}
             description={`판매 수량 ${format_count(summary.itemQuantity, '개')}`}
           />
-          <StatCard label="주문 수" value={format_count(summary.orderCount, '건')} description="병합된 주문은 1건" />
+          <StatCard label="주문 수" value={format_count(summary.orderCount, '건')} description="병합된 주문은 1건으로 취급" />
           <StatCard label="평균 주문 금액" value={format_price(summary.averageOrderAmount)} description="총매출 ÷ 주문 수" />
           <StatCard
             label="오늘 배송 예정"
