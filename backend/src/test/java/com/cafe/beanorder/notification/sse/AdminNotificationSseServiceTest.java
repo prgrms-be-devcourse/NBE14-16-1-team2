@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import com.cafe.beanorder.admin.AdminAuthProperties;
-import com.cafe.beanorder.admin.AdminTokenStore;
+import com.cafe.beanorder.admin.config.AdminAuthProperties;
+import com.cafe.beanorder.admin.token.AdminTokenStore;
 import com.cafe.beanorder.global.error.BusinessException;
 import com.cafe.beanorder.global.error.ErrorCode;
 import com.cafe.beanorder.notification.NotificationProperties;

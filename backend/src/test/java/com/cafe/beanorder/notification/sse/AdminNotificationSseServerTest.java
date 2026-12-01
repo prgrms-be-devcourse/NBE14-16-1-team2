@@ -29,10 +29,10 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
-import com.cafe.beanorder.admin.AdminTokenStore;
-import com.cafe.beanorder.product.Origin;
-import com.cafe.beanorder.product.Product;
-import com.cafe.beanorder.product.ProductRepository;
+import com.cafe.beanorder.admin.token.AdminTokenStore;
+import com.cafe.beanorder.product.entity.Origin;
+import com.cafe.beanorder.product.entity.Product;
+import com.cafe.beanorder.product.repository.ProductRepository;
 import com.cafe.beanorder.support.MutableTestClock;
 
 import tools.jackson.databind.JsonNode;

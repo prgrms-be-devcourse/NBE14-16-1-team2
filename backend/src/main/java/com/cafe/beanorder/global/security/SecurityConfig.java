@@ -15,7 +15,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
-import com.cafe.beanorder.admin.AdminTokenStore;
+import com.cafe.beanorder.admin.token.AdminTokenStore;
 import com.cafe.beanorder.global.error.ErrorCode;
 
 /**

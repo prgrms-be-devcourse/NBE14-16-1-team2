@@ -19,7 +19,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.cafe.beanorder.admin.AdminTokenStore;
+import com.cafe.beanorder.admin.token.AdminTokenStore;
 
 /**
  * Authorization: Bearer {token} 헤더의 관리자 토큰을 확인해, 유효하면 이 요청에 한해 관리자 인증을 설정한다.

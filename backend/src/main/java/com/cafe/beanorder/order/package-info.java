@@ -1,4 +1,4 @@
 /**
- * 주문 도메인. 엔티티 Order, OrderItem 과 OrderStatus 가 있으며, Repository·Service·API 는 다음 작업에서 구현한다.
+ * 주문 도메인. controller, service, repository, entity, dto, scheduler 역할별로 구성한다.
  */
 package com.cafe.beanorder.order;

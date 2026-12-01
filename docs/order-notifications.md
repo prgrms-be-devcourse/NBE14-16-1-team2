@@ -76,7 +76,7 @@ sequenceDiagram
 
 | 파일 | 역할 |
 |---|---|
-| `order/OrderService.java` (수정) | 저장·응답 생성 후 `OrderAcceptedEvent` 발행. 병합 전 누적값을 읽어 이번 추가분을 계산 |
+| `order/service/OrderService.java` (수정) | 저장·응답 생성 후 `OrderAcceptedEvent` 발행. 병합 전 누적값을 읽어 이번 추가분을 계산 |
 | `notification/OrderAcceptedEvent.java` | 불변 이벤트 (주문 번호·이벤트 ID·접수 시각·병합 여부·배송일·추가분/누적 수량·금액). 개인정보 없음 |
 | `notification/OrderNotificationListener.java` | 커밋 후 SSE·Discord 작업을 각자의 큐에 넣음. 큐 포화·예외를 잡아 로그만 남김 |
 | `notification/NotificationConfig.java` | SSE·Discord 전용 실행기(용량 제한 큐, AbortPolicy), Discord 클라이언트 빈 |
