@@ -17,7 +17,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
-import com.cafe.beanorder.admin.AdminTokenStore;
+import com.cafe.beanorder.admin.token.AdminTokenStore;
 
 /**
  * SSE 연결 최대 유지 시간(timeout)이 지나면 서버가 연결을 정상 종료하고 목록에서 정리하는지.
