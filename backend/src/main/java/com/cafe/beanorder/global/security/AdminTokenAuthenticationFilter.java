@@ -19,7 +19,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.cafe.beanorder.admin.AdminTokenStore;
+import com.cafe.beanorder.admin.token.AdminTokenStore;
 
 /**
  * Authorization: Bearer {token} 헤더의 관리자 토큰을 확인해, 유효하면 이 요청에 한해 관리자 인증을 설정한다.
@@ -61,8 +61,11 @@ public class AdminTokenAuthenticationFilter extends OncePerRequestFilter {
 		filterChain.doFilter(request, response);
 	}
 
-	/** Authorization 헤더가 정확히 하나이고 "Bearer {token}" 형식일 때만 토큰을 꺼낸다. */
-	private static String extract_bearer_token(HttpServletRequest request) {
+	/**
+	 * Authorization 헤더가 정확히 하나이고 "Bearer {token}" 형식일 때만 토큰을 꺼낸다.
+	 * 관리자 SSE 가 연결별 토큰 만료를 확인하려고 같은 규칙으로 다시 읽는다. (AdminNotificationController)
+	 */
+	public static String extract_bearer_token(HttpServletRequest request) {
 		List<String> headerValues = Collections.list(request.getHeaders(HttpHeaders.AUTHORIZATION));
 		if (headerValues.size() != 1) {
 			return null;

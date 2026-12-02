@@ -1,0 +1,167 @@
+/* 상품 화면: 고객 상품 카드 목록, 관리자 상품 표·등록 폼 */
+
+/* ===== 고객: 상품 카드 목록 ===== */
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.product-card__image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--color-placeholder);
+}
+
+.product-card__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.product-card__image-placeholder {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-ui);
+  letter-spacing: var(--letter-spacing-wide);
+}
+
+.product-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.product-card__origin {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-ui);
+  letter-spacing: var(--letter-spacing-wide);
+}
+
+.product-card__name {
+  font-size: var(--font-size-lg);
+}
+
+.product-card__description {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.product-card__price {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-heading);
+}
+
+.product-card__action {
+  display: flex;
+}
+
+.product-card__action > * {
+  flex: 1;
+}
+
+/* ===== 관리자: 상품 표 ===== */
+.admin-products__message {
+  margin-bottom: var(--space-4);
+}
+
+/*
+ * 작은 화면에서는 표만 가로로 스크롤하고 페이지는 넘치지 않게.
+ * contain: inline-size — 표의 최소 폭(720px)이 관리자 본문 영역(그리드 칸)을 넓히지 않도록 막는다.
+ */
+.admin-table-wrap {
+  contain: inline-size;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.admin-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.admin-table th,
+.admin-table td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.admin-table th {
+  background: var(--color-surface-strong);
+  font-weight: var(--font-weight-ui);
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-table .admin-table__name {
+  min-width: 160px;
+  white-space: normal;
+}
+
+.admin-table .admin-table__number {
+  text-align: right;
+}
+
+.admin-table__row--deleted td {
+  color: var(--color-text-muted);
+}
+
+.admin-table__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.admin-table__muted {
+  color: var(--color-text-muted);
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-ui);
+  line-height: 1.8;
+}
+
+.status-badge--deleted {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+/* ===== 관리자: 등록·수정 폼 ===== */
+.product-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}

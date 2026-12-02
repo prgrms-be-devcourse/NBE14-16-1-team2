@@ -1,892 +1,278 @@
-# ☕ 카페 원두 주문 서비스 (NBE14-16-1-team2)
+# ☕ Null 위한 Coffee
 
-회원가입 없이 이메일만으로 원두를 주문하고, 관리자가 상품과 주문·배송 상태를 관리하는 웹 서비스입니다.
+Spring 기반 상품 CRUD와 React 고객·관리자 화면을 구현한 원두 주문 서비스입니다. 이메일 기반 주문과 14시 기준 배송 그룹·주문 병합을 제공하며, 통계·실시간 알림·클라우드 배포로 기능을 확장했습니다.
 
-> **현재 단계: 환경 세팅 완료 (초기 환경 구성, 공통 응답·예외 처리·CORS, 공통 엔티티) + 관리자 인증 백엔드 구현 (`feature/admin-auth`, 리뷰 전)**
-> 이 문서의 비즈니스 규칙·ERD·API 목록은 **후속 개발 기준**입니다. 상품·주문 업무 API는 아직 구현되지 않았습니다.
-> 지금까지 구현된 것은 [3. 주요 기능과 구현 현황](#3-주요-기능과-구현-현황)에서 ✅로 표시한 항목뿐입니다.
+**NBE14-16-1-team2** · [서비스 바로가기](https://nullcoffee.cucl.store) · [API 안내](docs/api.md) · [ERD·설계](docs/architecture.md) · [개발 가이드](docs/development.md)
 
-## 📌 목차
+## 프로젝트 소개
 
-1. [프로젝트 소개](#1-프로젝트-소개)
-2. [핵심 비즈니스 규칙](#2-핵심-비즈니스-규칙)
-3. [주요 기능과 구현 현황](#3-주요-기능과-구현-현황)
-4. [기술 스택](#4-기술-스택)
-5. [시스템 구성](#5-시스템-구성)
-6. [ERD 및 설계 의도](#6-erd-및-설계-의도)
-7. [API·응답 정책](#7-api응답-정책)
-8. [실제 프로젝트 구조](#8-실제-프로젝트-구조)
-9. [팀 구성 및 역할](#9-팀-구성-및-역할)
-10. [협업 규칙](#10-협업-규칙)
-11. [일정](#11-일정)
-12. [심화 과제](#12-심화-과제)
-13. [실행·검증 방법](#13-실행검증-방법)
-14. [남은 결정 사항](#14-남은-결정-사항)
-
----
-
-## 1. 프로젝트 소개
+소규모 카페가 온라인으로 원두 주문을 받고, 배송 그룹별로 주문을 모아 처리하는 상황을 바탕으로 만들었습니다. 고객은 회원가입 없이 이메일과 배송지만 입력해 주문하고, 관리자는 상품·주문·배송 상태를 관리합니다.
 
 | 항목 | 내용 |
 |---|---|
-| 서비스 | 카페 원두 온라인 주문 서비스 |
-| 고객 | 회원가입 없이 이메일·주소·우편번호를 입력해 원두를 주문 |
-| 관리자 | 원두 상품 등록·수정·삭제, 배송 그룹별 주문 확인 |
-| 저장소 구성 | `backend/` (Spring Boot API 서버), `frontend/` (React SPA) |
+| 프로젝트 목표 | Spring CRUD·DB 연동·React 화면 구현과 GitHub PR 기반 협업 경험 |
+| 과제 기간 | 2026.11.26 09:00 ~ 2026.12.03 18:00 |
+| 발표 일정 | 2026.12.03 14:00 ~ 15:30 |
+| 구성 | Spring Boot API + React 고객·관리자 화면 + H2 |
+| 과제 기준 | [1차 프로젝트: 카페 메뉴 관리 서비스](https://app.notion.com/p/1-0c415a01205483dfb708019cb6b6f184) |
 
-> 문서 간 내용이 충돌하면 **최신 팀 확정 정책**을 우선합니다.
+아래 내용은 실제 구현 범위이며, 상세 설정·API 계약은 `docs/`에서 확인할 수 있습니다.
 
----
+## 팀원 및 역할
 
-## 2. 핵심 비즈니스 규칙
+| 팀원 | 담당 역할 |
+|---|---|
+| 김재이 | 고객 주문·주문 병합·도메인 테스트 |
+| 김채운 | 공통 환경·관리자 인증·배포·실시간 알림 |
+| 이동훈 | 관리자 주문 관리·배송 처리·검색 및 페이징 |
+| 이인규 | 상품 관리·고객 상품 조회·통계 대시보드 |
 
-> 아래 규칙은 팀 확정 정책이며 **아직 구현되지 않았습니다.** 미확정 부분은 [14. 남은 결정 사항](#14-남은-결정-사항)에 따로 적었습니다.
+## 주요 기능
 
-### 2-1. 고객 구분
-- 회원가입·로그인 없이 **이메일**로 고객을 구분합니다.
+### 기본 기능
 
-### 2-2. 배송 그룹과 주문 병합
-- 주문 시각(`ordered_at`)의 **오후 2시** 기준으로 배송 예정일(`delivery_date`)을 계산해 주문 시점에 저장합니다.
-- 같은 고객(이메일)이 같은 배송 그룹에 넣은 주문은 병합 대상입니다.
-- **주소가 다른 주문은 병합하지 않고 별도 주문**으로 저장합니다.
-
-### 2-3. 주문 상태와 배송 스케줄러
-
-```
-ORDERED ──(매일 14:30, 배송 예정일이 오늘인 주문)──▶ SHIPPING ──(배송 시작일 다음 날 14:30)──▶ DELIVERED
-   │
-   └──▶ CANCELLED (ORDERED 상태에서만 전환 가능, 이후 상태 변경 없음)
-```
-
-| 상태 | 의미 | 전환 |
+| 요구사항 | 구현 내용 | 관련 화면·코드 |
 |---|---|---|
-| `ORDERED` | 주문 접수 (기본값) | 주문 생성 시 |
-| `SHIPPING` | 배송 중 | 매일 14:30 스케줄러가 `ORDERED`이면서 배송 예정일이 오늘인 주문을 일괄 전환 |
-| `DELIVERED` | 배송 완료 | 배송 시작일 **다음 날 14:30** 스케줄러가 일괄 전환 |
-| `CANCELLED` | 주문 취소 | `ORDERED` 상태에서만 가능 |
+| 카페 메뉴 CRUD | 원두 등록·조회·전체 수정·논리 삭제 | `/admin/products`, `product` 도메인 |
+| 데이터베이스 연동 | Spring Data JPA + H2, 상품·주문·주문 상세 관계 매핑 | [ERD·설계](docs/architecture.md) |
+| React 고객 앱 | 상품 선택 → 장바구니 → 이메일·배송지 입력 → 주문 결과 | `/customer` |
+| React 관리자 앱 | 비밀번호 로그인, 상품·주문 관리, 토큰 기반 API 보호 | `/admin/login`, `/admin/products`, `/admin/orders` |
+| 이메일 기반 고객 구분 | 별도 회원가입 없이 이메일로 주문자 구분 | `POST /api/orders` |
+| 배송 그룹·주문 병합 | 14시 기준 배송 예정일 계산, 동일 배송 그룹 주문 병합 | `order` 도메인 |
 
-### 2-4. 취소 정책
-- **고객의 주문 취소는 허용하지 않습니다.**
-- **병합된 주문의 일부 상품만 취소하는 것은 허용하지 않습니다.**
-- API 명세 기준 관리자의 수동 상태 변경은 **`ORDERED` → `CANCELLED`만** 가능합니다.
-- API 명세 기준 관리자 주문 수정 대상은 **주소·우편번호·수량**입니다.
-- 관리자가 **어떤 상태에서** 주문을 수정·전체 취소할 수 있는지는 미확정입니다.
+상품 삭제는 판매 중단을 의미하며, 과거 주문의 상품 참조를 보존하기 위해 행을 지우지 않습니다. 주문 삭제와의 차이는 아래 핵심 설계에서 설명합니다.
 
-### 2-5. 상품 삭제와 주문 스냅샷
-- 상품은 행을 지우지 않고 `is_deleted` 플래그로 **논리 삭제**합니다.
-- 주문 상세(`order_item`)에는 **주문 당시 상품명과 단가**를 복사해 저장합니다. 이후 상품 이름이나 가격이 바뀌어도 과거 주문 내역은 변하지 않습니다.
+### 심화 기능
 
-### 2-6. 시간 기준
-- 모든 시간 계산은 **Asia/Seoul** 기준입니다. (백엔드 JVM 기본 시간대와 Hibernate JDBC 시간대를 Asia/Seoul로 설정해 둠)
-
----
-
-## 3. 주요 기능과 구현 현황
-
-상태: ✅ 완료(머지됨) · 🟨 구현·테스트 통과, 리뷰·머지 전 · ⬜ 예정
-
-### 환경 세팅
-
-| 항목 | 상태 |
-|---|---|
-| Spring Boot 프로젝트 생성 (Java 21, Gradle Wrapper) | ✅ |
-| JPA + H2 연결 (local: 파일 DB, test: 인메모리 DB) | ✅ |
-| 테스트 전용 엔티티로 JPA 저장·조회 통합 테스트 | ✅ |
-| `product` / `order` / `global` 패키지 골격 | ✅ |
-| React + Vite 프로젝트 생성 | ✅ |
-| 기본 라우팅 (`/customer`, `/admin/products`, `/admin/orders`, `/` → `/customer`, 404) | ✅ |
-| 공통 레이아웃·내비게이션 | ✅ |
-| 공통 오류 응답(`code`/`message`)·공통 예외 처리 | ✅ |
-| `/api/**` CORS 설정 | ✅ |
-| 공통 엔티티 `Product`·`Order`·`OrderItem`, 상품 생성·수정일 JPA Auditing | ✅ |
-
-### 고객 기능
-
-| 기능 | 상태 |
-|---|---|
-| 원두 상품 목록 조회 | ⬜ |
-| 이메일·주소·우편번호로 주문 생성 | ⬜ |
-| 배송 그룹 계산(오후 2시 기준)과 주문 병합 | ⬜ |
-
-### 관리자 기능
-
-| 기능 | 상태 |
-|---|---|
-| 상품 등록·수정·논리 삭제 | ⬜ |
-| 주문 목록 조회 | ⬜ |
-| 배송 상태 자동 전환 스케줄러 | ⬜ |
-| 관리자 로그인 API (`POST /api/admin/login`, 비밀번호 → 토큰) | 🟨 |
-| 관리자 API 토큰 검사 (`/api/admin/**` Bearer 토큰 보호, 만료) | 🟨 |
-| 관리자 로그인 화면·토큰 저장 (React) | ⬜ (연동 예시만 [7-5](#7-5-관리자-인증)에 문서화) |
-
-### 공통
-
-| 기능 | 상태 |
-|---|---|
-| 프론트·백엔드 API 연동 (브라우저에서 실제 API 호출) | ⬜ (CORS만 설정됨, 연동 미확인) |
-
-> ⚠️ **백엔드** `/api/admin/**`는 관리자 토큰으로 보호됩니다(🟨, 리뷰 전). 하지만 **React** `/admin/*` 화면은 아직 로그인 화면이 없어 **URL로 화면만 구분**하며, 누구나 화면을 열 수 있습니다. 화면을 숨기는 것과 서버의 권한 검사는 별개이며, 데이터 보호는 서버 토큰 검사가 담당합니다.
-
----
-
-## 4. 기술 스택
-
-실제로 프로젝트에 적용된 버전입니다.
-
-| 구분 | 기술 | 버전 |
+| 과제 | 구현 방식 | 범위·확인 사항 |
 |---|---|---|
-| Language | Java | 21 (Gradle toolchain, 검증 환경: Eclipse Temurin 21.0.13) |
-| Framework | Spring Boot | 4.2.0 (Spring Framework 7.1.0) |
-| Build | Gradle Wrapper | 9.9.2 |
-| ORM | Spring Data JPA / Hibernate ORM | 4.2.0 / 7.4.15.Final |
-| Validation | Hibernate Validator | 9.1.6.Final |
-| Database | H2 | 2.5.252 |
-| Security | Spring Security (spring-boot-starter-security) | 7.2.0 (관리자 토큰 검사, CORS 필터) |
-| 기타 | Lombok | 1.18.48 |
-| Test | JUnit Jupiter (spring-boot-starter-*-test) | 6.1.3 |
-| Frontend | React / React DOM | 19.3.1 |
-| Build Tool | Vite (@vitejs/plugin-react) | 8.3.8 (6.3.0) |
-| Routing | React Router (`react-router`) | 8.5.3 |
-| Lint | oxlint | 1.95.0 |
-| Runtime | Node.js | 22.22 이상 필요 (검증 환경: 26.13.0, npm 11.20.0) |
+| 클라우드 배포 | Railway에 Spring Boot·H2, Vercel에 React 배포 | 운영 소스 브랜치와 실제 배포 커밋을 별도로 확인 |
+| 커스텀 도메인·HTTPS | `nullcoffee.cucl.store` 연결 | HTTPS 서비스 제공 |
+| 통계 대시보드 | 요약·일별·월별 집계, 많이 팔린 원두 Top 3, 상태별 주문 수 | 주문 당시 단가 기준, 취소 주문은 금액 집계에서 제외 |
+| 검색·페이지네이션 | 서버에서 기본 10개씩 조회, 상태·이메일·주소·배송 예정일 기간 검색 | 과제 예시의 상품명·주문일 검색은 현재 제공하지 않음 |
+| 관리자 실시간 알림 | Bearer 인증을 적용한 SSE, 재접속·중복 방지·토큰 만료 처리 | 관리자 로그인 상태면 고객·관리자 화면에서 표시 |
+| 외부 알림·비동기 큐 | Discord 웹후크 + Spring 내부 이벤트 + 용량 제한 메모리 작업 큐 | `DISCORD_WEBHOOK_URL` 설정 시 전송. 영속 분산 브로커는 사용하지 않음 |
+| 도메인·경계값 테스트 | 배송 그룹·주문 병합 단위 테스트, DB 통합 테스트 | 13:59:59·14:00:00과 직전·직후, 월말·연말·윤년 등 검증 |
 
-MySQL·Docker·Redis는 사용하지 않습니다.
+알림 큐는 서버 재시작 시 작업을 보존하지 않고 여러 서버 사이에 공유되지 않습니다. 상세 동작과 테스트 방법은 [실시간 주문 알림](docs/order-notifications.md)을 참고하세요.
 
----
+## 주요 화면
 
-## 5. 시스템 구성
+> 관리자 통계·주문·상품 관리·알림 이미지는 로컬 데모 환경에서 촬영했습니다. 주문 정보와 통계 수치는 가상 데이터입니다.
+
+### 원두 상품·장바구니
+
+![원두 상품 카드와 상품을 담은 장바구니 화면](docs/images/customer-products.jpg)
+
+원두를 골라 장바구니에 담고, 이메일과 배송지를 입력해 주문합니다.
+
+### 관리자 상품 관리
+
+![원두 상품 목록과 상품 등록·수정·삭제 기능](docs/images/admin-products.jpg)
+
+원두 상품을 등록·수정하고, 삭제한 상품을 고객 화면에서 숨깁니다.
+
+### 관리자 주문 관리
+
+![상태·이메일·주소·배송 예정일 검색 조건과 주문 목록](docs/images/admin-orders.jpg)
+
+주문을 조건별로 검색하고 10건씩 조회합니다. 주문 상세 확인과 상태에 따른 수정·취소, 주문 삭제를 지원합니다.
+
+### 관리자 통계 대시보드
+
+![총매출·주문 수·평균 주문 금액·배송 예정 건수와 일별 매출 그래프](docs/images/admin-stats.jpg)
+
+최근 30일의 매출·주문 현황과 일별 매출 그래프입니다. 통계 화면에서는 많이 팔린 원두 Top 3와 월별 매출도 조회할 수 있습니다.
+
+### 관리자 주문 상세
+
+![주문 상태·배송 정보와 주문 당시 상품명·단가·수량·합계](docs/images/admin-order-detail.jpg)
+
+배송 정보와 주문 당시 상품명·가격을 확인합니다.
+
+### 관리자 로그인
+
+![관리자 비밀번호 로그인 화면](docs/images/admin-login.jpg)
+
+로그인 후 상품·주문·통계 관리 화면을 이용할 수 있습니다.
+
+### 실시간 주문 알림
+
+![관리자 화면에서 SSE로 수신한 신규 주문 알림](docs/images/admin-live-notification.jpg)
+
+관리자 로그인 상태에서 새 주문을 받으면 새로고침 없이 알림을 표시합니다. 주문 확인 버튼으로 해당 주문 상세를 열 수 있습니다.
+
+## 핵심 비즈니스 규칙·설계
+
+| 항목 | 규칙 |
+|---|---|
+| 고객 구분 | 회원가입 없이 이메일로 구분 |
+| 배송 그룹 | 14:00 **이전** 주문은 당일, **14:00부터**는 다음 날을 배송 예정일로 저장 |
+| 주문 병합 | 같은 이메일·배송 예정일·주소의 `ORDERED` 주문에 병합. 주소는 앞뒤 공백만 제거하며 우편번호는 비교하지 않음 |
+| 취소·수정 | 고객 취소·일부 상품 취소는 제공하지 않음. 관리자의 수정·전체 취소는 `ORDERED` 상태에서만 가능 |
+| 삭제 | 상품은 논리 삭제, 관리자 주문 삭제는 주문 상세까지 실제 삭제 |
+| 주문 금액 | 주문 상세에 상품명·단가를 보관. 동일 상품 병합 시 기존 주문의 단가 유지 |
+| 시간대 | `Asia/Seoul` |
+
+배송 스케줄러는 매일 14:30에 배송 예정일이 어제 이하인 `SHIPPING` 주문을 먼저 `DELIVERED`로 바꾸고, 오늘 이하인 `ORDERED` 주문을 `SHIPPING`으로 바꿉니다. 서버 중단으로 놓친 날짜도 다음 실행에 처리합니다.
+
+현재 통계는 결제 승인 내역이 아닌 주문 데이터 기반 집계입니다. 주문 수정·병합·실제 삭제 시 집계 결과도 바뀔 수 있습니다. 자세한 기준은 [설계 문서](docs/architecture.md)를 참고하세요.
+
+## 기술 스택·적용 방식
+
+| 영역 | 기술 |
+|---|---|
+| Backend | Java 21, Spring Boot 4.2.0, Spring Data JPA, Spring Security, Lombok |
+| Database | H2 — local: 파일 DB / test: 인메모리 DB |
+| Frontend | React 19, Vite 8, React Router 8, oxlint |
+| Test | JUnit Jupiter, Mockito, Spring Boot Test, Node.js 내장 테스트 러너 |
+| Notification | SSE, Spring 트랜잭션 이벤트, 전용 메모리 작업 큐, Discord Webhook |
+| Deployment | Railway(API·H2), Vercel(프론트), 커스텀 도메인·HTTPS |
+
+세부 버전은 [backend/build.gradle](backend/build.gradle), [frontend/package.json](frontend/package.json), [frontend/package-lock.json](frontend/package-lock.json)을 기준으로 확인합니다. MySQL·Docker·Redis는 사용하지 않습니다.
+
+| 기술 | 프로젝트에서의 적용 |
+|---|---|
+| Spring Data JPA | 엔티티 관계·트랜잭션, 파라미터 바인딩 쿼리, 주문 조회·통계 집계 |
+| React | 고객·관리자 라우트, 공통 레이아웃·컴포넌트, 인증 상태 관리 |
+| SSE | 주문 접수 소식을 서버에서 브라우저로 전달 |
+| Spring 이벤트·전용 실행기 | 주문 커밋 이후 SSE·Discord를 서로 다른 큐에서 비동기 처리 |
+
+## 시스템 구성·ERD
 
 ```mermaid
 flowchart LR
-    C["고객 화면<br/>/customer"] --> FE["React SPA<br/>(Vite, :5173)"]
-    A["관리자 화면<br/>/admin/*"] --> FE
-    FE -. "HTTP/JSON + CORS (연동 예정)" .-> BE["Spring Boot API<br/>(:8080)"]
-    BE --> DB[("H2<br/>local: 파일 / test: 인메모리")]
-    SCH["배송 스케줄러 (예정)"] -.-> BE
+    U[고객·관리자] --> FE[React · Vercel]
+    FE -->|REST API| BE[Spring Boot · Railway]
+    BE -->|Spring Data JPA| DB[(H2)]
+    BE -->|SSE 주문 알림| FE
+    BE -->|비동기 주문 알림| D[Discord]
 ```
 
-| 계층 | 역할 |
-|---|---|
-| Controller | 요청 검증(Validation), 실제 DTO 반환 (예정) |
-| Service | 배송 그룹 계산, 주문 병합, 상태 전환 등 비즈니스 규칙. 업무 오류는 `BusinessException` (예정) |
-| Repository | Spring Data JPA로 DB 접근 (운영 Repository는 아직 없음) |
-| Entity | `product.Product`, `order.Order`, `order.OrderItem` ([6-1](#6-1-구현된-엔티티)) |
-| DB | H2 (local 프로필은 `backend/data/`의 파일 DB) |
-| global/error | `GlobalExceptionHandler`가 모든 예외를 `code`/`message` 오류 응답으로 변환 |
-| global/config | `/api/**` CORS 설정(`CorsConfigurationSource` 하나), JPA Auditing(Asia/Seoul `Clock`) |
-| global/security | Spring Security 필터 체인: CORS 필터 → 관리자 토큰 필터 → `/api/admin/**` 인가. 인증 실패 401 JSON 작성 |
-| admin | 관리자 로그인 API, `ADMIN_PASSWORD` 설정, 메모리 토큰 저장소 ([7-5](#7-5-관리자-인증)) |
+고객과 관리자는 하나의 React 앱에서 서로 다른 화면을 사용합니다. Spring Boot가 인증·상품·주문·통계를 처리하고, 주문 저장 완료 후 SSE·Discord 알림을 비동기로 전달합니다. Discord 알림은 웹후크가 설정된 경우에 전송합니다.
 
-> `/api/**` CORS는 설정했지만, 프론트에서 실제 API를 호출하는 **연동은 아직 하지 않았습니다.**
+### ERD
+![상품·주문·주문 상세의 관계를 나타낸 ERD](docs/images/erd.png)
 
----
+관계와 삭제·스냅샷 정책은 [ERD·설계 문서](docs/architecture.md)에서 설명합니다.
 
-## 6. ERD 및 설계 의도
+## 프로젝트 구조
 
-> 아래 테이블은 ERD 설계 기준입니다. 이를 구현한 JPA 엔티티는 [6-1. 구현된 엔티티](#6-1-구현된-엔티티)에 정리했습니다.
+백엔드는 도메인 안에서 역할별로 나누고, 테스트도 같은 역할 기준으로 배치합니다.
 
-![ERD](docs/images/erd.png)
+```text
+backend/src/main/java/com/cafe/beanorder/
+├── product/        상품 관리
+│   ├── controller/ · service/ · repository/ · entity/
+│   ├── dto/request/ · dto/response/
+│   └── initializer/
+├── order/          주문·배송
+│   ├── controller/ · service/ · repository/ · entity/
+│   ├── dto/request/ · dto/response/
+│   └── scheduler/
+├── admin/          관리자 인증
+│   ├── controller/ · service/ · config/ · token/
+│   └── dto/request/ · dto/response/
+├── stats/          통계
+│   ├── controller/ · service/ · repository/
+│   ├── repository/projection/
+│   └── dto/response/
+├── notification/   공통 이벤트·설정, sse/ · discord/
+└── global/         config/ · error/ · security/
 
-- `orders` 1:N `order_item` (`order_id` FK, 삭제 규칙 CASCADE)
-- `product` 1:N `order_item` (`product_id` FK, 삭제 규칙 RESTRICT)
-
-### product
-
-| 컬럼 | 타입 | 제약 | 설명 |
-|---|---|---|---|
-| `product_id` | bigint | PK, 자동 증가 | 상품 ID |
-| `product_name` | varchar(100) | 필수 | 상품 이름 |
-| `price` | int | 필수 | 1개당 가격 (원 단위 정수) |
-| `description` | text | | 상품 설명 |
-| `origin` | enum | 필수 | `COLOMBIA`, `BRAZIL`, `ETHIOPIA`, `OTHER` |
-| `image_path` | varchar(255) | | 이미지 경로 |
-| `created_at` | datetime | 필수 | 생성일시 |
-| `updated_at` | datetime | 필수 | 수정일시 |
-| `is_deleted` | bool | 필수 | 논리 삭제 여부 |
-
-### orders
-
-| 컬럼 | 타입 | 제약 | 설명 |
-|---|---|---|---|
-| `order_id` | bigint | PK, 자동 증가 | 주문 ID |
-| `email` | varchar(255) | 필수 | 고객 이메일 (고객 구분 기준) |
-| `address` | varchar(255) | 필수 | 배송 주소 |
-| `zipcode` | varchar(10) | 필수 | 우편번호 (앞자리 0 보존을 위해 문자열) |
-| `ordered_at` | datetime | 필수 | 주문 시각 (오후 2시 기준 판단용) |
-| `status` | enum | 필수, 기본 `ORDERED` | `ORDERED`, `SHIPPING`, `DELIVERED`, `CANCELLED` |
-| `delivery_date` | date | 필수 | 배송 예정일 (주문 시점에 계산해 저장) |
-
-### order_item
-
-| 컬럼 | 타입 | 제약 | 설명 |
-|---|---|---|---|
-| `order_item_id` | bigint | PK, 자동 증가 | 주문 상세 ID |
-| `order_id` | bigint | FK → `orders`, 필수 | 소속 주문 |
-| `product_id` | bigint | FK → `product`, 필수 | 주문 상품 |
-| `product_name` | varchar(100) | 필수 | **주문 당시** 상품 이름 |
-| `quantity` | int | 필수 | 주문 수량 |
-| `order_price` | int | 필수 | **주문 당시** 단가 |
-
-### 설계 의도
-
-- **테이블 이름 `orders`**: `ORDER`는 SQL 예약어라 복수형을 사용합니다.
-- **주문 당시 값 스냅샷**: `order_item.product_name`, `order_price`를 따로 저장해 상품 정보가 바뀌어도 주문 내역이 유지됩니다.
-- **배송 예정일 저장**: 오후 2시 기준 계산 결과를 `delivery_date`에 저장해, 배송 그룹 조회와 스케줄러 전환을 이 컬럼으로 처리합니다.
-- **상품 논리 삭제**: `is_deleted`로 숨기고 행은 남겨, 과거 주문이 참조하는 상품을 보존합니다. (API 명세의 `is_delete` 표기와 통일 필요 → [14-2](#14-2-명세-보완-필요-사항))
-
-### 주문 취소 ≠ 주문 행 물리 삭제
-
-| 구분 | 의미 | 데이터 변화 |
-|---|---|---|
-| **주문 취소** (업무 기능) | 주문 상태를 `CANCELLED`로 변경 | `orders`·`order_item` 행은 **그대로 남음** |
-| **주문 행 물리 삭제** (DB 규칙) | `orders` 행을 `DELETE` | FK `ON DELETE CASCADE`로 해당 `order_item`도 함께 삭제 |
-
-- 주문 취소는 행을 지우지 않습니다. CASCADE는 **데이터 정리 등으로 주문 행 자체를 지울 때만** 적용되는 물리 규칙입니다.
-- `order_item.product_id`는 `ON DELETE RESTRICT`입니다. 주문에 쓰인 상품 행은 물리 삭제할 수 없으며, 상품 삭제 기능은 `is_deleted` 플래그로 처리합니다.
-
-### 6-1. 구현된 엔티티
-
-> WBS 2.4. 엔티티·테스트만 구현했고, 이를 사용하는 Repository·Service·API는 아직 없습니다.
-
-| 엔티티 | 패키지 | 테이블 | 필드 → 컬럼 |
-|---|---|---|---|
-| `Product` | `product` | `product` | `id`→`product_id`, `productName`→`product_name`(100), `price`, `description`→`description`(TEXT), `origin`(문자열 enum), `imagePath`→`image_path`(255), `createdAt`→`created_at`, `updatedAt`→`updated_at`, `isDeleted`→`is_deleted` |
-| `Order` | `order` | `orders` | `id`→`order_id`, `email`(255), `address`(255), `zipcode`(10), `orderedAt`→`ordered_at`, `status`(문자열 enum), `deliveryDate`→`delivery_date` |
-| `OrderItem` | `order` | `order_item` | `id`→`order_item_id`, `order`→`order_id`, `product`→`product_id`, `productName`→`product_name`(100), `quantity`, `orderPrice`→`order_price` |
-| `Origin` | `product` | — | `COLOMBIA`, `BRAZIL`, `ETHIOPIA`, `OTHER` |
-| `OrderStatus` | `order` | — | `ORDERED`, `SHIPPING`, `DELIVERED`, `CANCELLED` |
-
-필수 여부·길이는 ERD와 같습니다. (`description`, `image_path`만 nullable)
-
-#### 연관관계와 삭제 규칙
-
-| 관계 | JPA 매핑 | JPA cascade | DB FK 삭제 규칙 |
-|---|---|---|---|
-| `OrderItem` → `Order` | `@ManyToOne(LAZY, optional=false)`, `@JoinColumn(order_id, nullable=false)` — **연관관계 주인** | 없음 | `ON DELETE CASCADE` (`@OnDelete(CASCADE)`) |
-| `Order` → `orderItems` | `@OneToMany(mappedBy="order")`, 읽기 전용 목록 반환 | `PERSIST`만 | — |
-| `OrderItem` → `Product` | `@ManyToOne(LAZY, optional=false)`, `@JoinColumn(product_id, nullable=false)` | 없음 | `ON DELETE RESTRICT` (`@OnDelete(RESTRICT)`) |
-| `Product` → 주문 상세 | 만들지 않음 (불필요한 양방향 관계 제외) | — | — |
-
-- **JPA cascade와 DB 삭제 규칙은 별개입니다.** JPA cascade는 애플리케이션이 엔티티를 저장·삭제할 때 연관 엔티티에 작업을 전파하는 것이고, `ON DELETE`는 DB에서 행을 지울 때 FK가 어떻게 반응하는지입니다.
-- `PERSIST`만 켠 이유: 주문 생성 시 상세를 함께 저장해야 하기 때문입니다.
-- `REMOVE`·`orphanRemoval`을 켜지 않은 이유: 고객 취소·부분 취소가 허용되지 않고 주문 DELETE 의미도 미확정이라, 상세를 애플리케이션에서 지울 경로가 없습니다. 주문 행을 물리 삭제할 경우의 상세 정리는 DB `ON DELETE CASCADE`가 담당합니다.
-- `Product` 쪽으로는 cascade를 전파하지 않습니다. 주문을 지우거나 취소해도 상품은 영향받지 않습니다.
-
-#### 스냅샷·논리 삭제·Auditing·금액 계산
-
-| 항목 | 구현 | 비고 |
-|---|---|---|
-| 주문 상세 추가 | `order.add_order_item(product, quantity)` — 컬렉션과 `OrderItem.order`를 함께 설정 | 상세 목록은 외부에서 수정 불가 |
-| 스냅샷 | 상세 생성 시 `Product`의 현재 `productName`·`price`를 `productName`·`orderPrice`로 복사 | 이후 상품 이름·가격이 바뀌어도 상세 값은 그대로 |
-| 상품 논리 삭제 | `product.mark_deleted()` → `is_deleted = true` | 복구 기능 없음. 기존 주문 상세의 상품 참조 유지 |
-| 삭제 상품 제외 | **전역 필터를 쓰지 않음** | 고객 상품 조회·주문 생성에서 `isDeleted = false` 조건을 **직접** 걸어야 함 (후속 작업) |
-| 상품 정보 수정 | `product.update_info(...)` | 관리자 상품 수정용 |
-| 생성·수정일 | `Product`만 JPA Auditing(`@CreatedDate`, `@LastModifiedDate`), `Clock`은 Asia/Seoul | `Order`에는 ERD에 없는 생성·수정일 컬럼을 두지 않음 |
-| 항목 금액 | `orderItem.calculate_amount()` = `(long) orderPrice × quantity` | 곱하기 전에 `long`으로 변환해 int 오버플로 방지 |
-| 주문 총액 | `order.calculate_total_amount()` = 항목 금액 합계 (`long`) | 합계 컬럼 없음, 상품의 현재 가격을 쓰지 않음 |
-| 신규 기본값 | 상품 `isDeleted = false`, 주문 `status = ORDERED` | 생성 시 Java에서 설정 |
-| 입력 조건 | 가격·수량은 1 이상, 필수 문자열·값 누락 금지 | 위반 시 `BusinessException(INVALID_INPUT)` → API에서는 400 |
-| 주문 시각·배송 예정일 | 생성 시 외부에서 전달 | 14시 기준 배송일 계산은 아직 없음 |
-| 상태 전환 | **메서드 없음** | 취소·배송 전환 규칙 확정 후 추가 |
-
-#### ERD와 실제 스키마 차이 (H2 자동 생성 기준)
-
-| 항목 | ERD | 실제 스키마 | 영향 |
-|---|---|---|---|
-| `description` 타입 | `text` | H2에서 `CHARACTER VARYING(1000000000)` (`TEXT` 지정) | 기능 차이 없음 |
-| `origin`·`status` 타입 | enum | H2 `ENUM` 타입 (Hibernate가 생성) | `ddl-auto=update`는 기존 ENUM 컬럼에 **새 값을 추가하지 않음**. enum 값을 늘리면 local DB 컬럼을 직접 변경해야 함 |
-| `status` 기본값 | `default: 'ORDERED'` | DB 기본값 없음 | 엔티티 생성 시 Java에서 `ORDERED` 설정. SQL로 직접 넣으면 기본값이 적용되지 않음 |
-| 가격·수량 양수 | (명시 없음) | DB CHECK 제약 없음 | 엔티티 생성·수정 시 애플리케이션에서 검사 |
-| `datetime` / `bool` | `datetime` / `bool` | `TIMESTAMP` / `BOOLEAN` | H2 대응 타입 |
-
----
-
-## 7. API·응답 정책
-
-### 7-1. 전체 API
-
-API 명세 기준 관리자 인증 1개, 상품 5개, 주문 6개입니다. **관리자 로그인 1개만 구현(🟨 리뷰 전)했고, 상품·주문 11개는 아직 구현되지 않았습니다.**
-요청·응답 필드는 명세가 완성되지 않아 **모두 미확정**입니다. ([14-2. 명세 보완 필요 사항](#14-2-명세-보완-필요-사항) 참고)
-
-| 구분 | 기능 | 사용자 | Method | URL | 성공 코드 | 설명 | 구현 상태 | 상세 명세 링크 |
-|---|---|---|---|---|---|---|---|---|
-| 인증 | 관리자 로그인 | 관리자 | `POST` | `/api/admin/login` | 200 | 비밀번호 확인 후 토큰 발급 ([7-5](#7-5-관리자-인증)) | 🟨 구현·테스트 통과 | — |
-| 상품 | 상품 목록 조회 | 고객 | `GET` | `/api/products` | 200 | 상품 목록 조회 · 요청·응답 미확정 | ⬜ 미구현 | — |
-| 상품 | 상품 상세 조회 | 고객 | `GET` | `/api/products/{productId}` | 200 | 상품 1건 조회 · 요청·응답 미확정 | ⬜ 미구현 | — |
-| 상품 | 상품 등록 | 관리자 | `POST` | `/api/admin/products` | 201 | 상품 등록 · 요청·응답 미확정 | ⬜ 미구현 | — |
-| 상품 | 상품 수정 | 관리자 | `PUT` | `/api/admin/products/{productId}` | 200 | 상품 수정 · 요청·응답 미확정 | ⬜ 미구현 | — |
-| 상품 | 상품 삭제 | 관리자 | `DELETE` | `/api/admin/products/{productId}` | 204 | 실제 삭제 대신 삭제 플래그 수정 | ⬜ 미구현 | — |
-| 주문 | 주문 생성 | 고객 | `GET` ⚠️ | `/api/orders` | 201 | 장바구니에서 주문 생성 · **Method 확인 필요** · 요청·응답 미확정 | ⬜ 미구현 | — |
-| 주문 | 주문 목록 조회 | 관리자 | `GET` | `/api/admin/orders` | 200 | 관리자 주문 목록 · 요청·응답 미확정 | ⬜ 미구현 | — |
-| 주문 | 주문 상세 조회 | 관리자 | `GET` | `/api/admin/orders/{orderId}` | 200 | 관리자 주문 1건 조회 · 요청·응답 미확정 | ⬜ 미구현 | — |
-| 주문 | 주문 수정 | 관리자 | `PUT` | `/api/admin/orders/{orderId}` | 200 | 주소·우편번호·수량 수정 (허용 상태 미확정) | ⬜ 미구현 | — |
-| 주문 | 주문 상태 변경 | 관리자 | `PUT` | `/api/admin/orders/{orderId}/status` | 200 | 수동 변경은 `ORDERED` → `CANCELLED`만 | ⬜ 미구현 | — |
-| 주문 | 주문 삭제 | 관리자 | `DELETE` | `/api/admin/orders/{orderId}` | 204 | 삭제 방식·허용 상태 **확인 필요** | ⬜ 미구현 | — |
-
-- 상세 명세 링크는 확인된 링크가 없어 비워 두었습니다.
-- `/api/admin/**`는 로그인 API(`POST /api/admin/login`)를 제외하고 모두 **`Authorization: Bearer {token}`이 필요**합니다. 앞으로 만드는 관리자 API도 `/api/admin/` 아래에 두면 별도 설정 없이 보호됩니다. ([7-5](#7-5-관리자-인증))
-- 고객 API(`/api/products`, `/api/orders` 등)에는 관리자 인증을 요구하지 않습니다.
-- 장바구니 화면 이동은 React 라우팅·프론트 state의 역할이고, `/api/orders`는 주문 생성만 담당하도록 구분합니다.
-
-### 7-2. 공통 응답
-
-`success`/`data` 같은 **성공 래퍼를 쓰지 않습니다.** 컨트롤러는 실제 DTO(또는 목록)를 그대로 반환하고, 상태 코드로 결과를 구분합니다. JSON 필드명은 **camelCase**입니다.
-
-| 상황 | HTTP 상태 | 본문 형식 | 예시 |
-|---|---|---|---|
-| 조회·수정 성공 | `200 OK` | 실제 DTO 또는 DTO 배열 | `{"productId":1,"productName":"콜롬비아 원두"}` / `[{...},{...}]` |
-| 생성 성공 | `201 Created` | 생성된 DTO | `{"productId":10,"productName":"에티오피아 원두"}` |
-| 삭제 성공 | `204 No Content` | 본문 없음 | (빈 본문) |
-| 오류 | 4xx·5xx | `code`, `message` 두 필드만 | `{"code":"PRODUCT_NOT_FOUND","message":"상품을 찾을 수 없습니다."}` |
-
-컨트롤러 작성 예시
-
-```java
-@GetMapping("/api/products/{productId}")
-public ProductResponse get_product(@PathVariable Long productId) {           // 200 + DTO
-    return productService.get_product(productId);
-}
-
-@PostMapping("/api/admin/products")
-public ResponseEntity<ProductResponse> create_product(@Valid @RequestBody ProductCreateRequest request) {
-    return ResponseEntity.status(HttpStatus.CREATED).body(productService.create_product(request)); // 201
-}
-
-@DeleteMapping("/api/admin/products/{productId}")
-public ResponseEntity<Void> delete_product(@PathVariable Long productId) {
-    productService.delete_product(productId);
-    return ResponseEntity.noContent().build();                                  // 204, 빈 본문
-}
-
-// 서비스에서 업무 오류
-throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);                       // 404 + code/message
+frontend/src/
+├── pages/ · layouts/           화면·공통 틀
+├── components/                공통·상품·주문·통계·알림 UI
+├── api/ · auth/               API 요청·관리자 인증
+├── notifications/             SSE 연결·파싱·재접속
+└── styles/                    공통·화면별 스타일
 ```
 
-> 위 코드는 **사용 방법 예시**이며, `ProductResponse` 등 상품 클래스는 아직 없습니다.
+클래스별 위치, 통계 조회 결과와 응답 DTO의 구분, 패키지 이동 시 주의점은 [패키지 구조 가이드](docs/package-structure.md)를 참고하세요.
 
-### 7-3. 공통 예외 처리
+## 시작하기
 
-구현 위치: `backend/src/main/java/com/cafe/beanorder/global/error/`
+Java 21과 Node.js 22.22 이상이 필요합니다. 아래 명령은 **Windows PowerShell** 기준입니다.
 
-| 클래스 | 역할 |
-|---|---|
-| `ErrorResponse` | 오류 본문 `{ code, message }` (record) |
-| `ErrorCode` | 오류 코드별 HTTP 상태·기본 메시지 (enum, `code` = enum 이름) |
-| `BusinessException` | 업무 오류 표현 (`ErrorCode` 보유) |
-| `GlobalExceptionHandler` | `@RestControllerAdvice`. Spring MVC 표준 예외는 `ResponseEntityExceptionHandler`를 상속해 **원래 상태 코드를 유지**하고 본문만 `code`/`message`로 변환 |
-
-| 발생 상황 | 예외 또는 처리 지점 | HTTP 상태 | 오류 코드 | 검증 여부 |
-|---|---|---|---|---|
-| 요청 DTO 검증 실패 (`@Valid @RequestBody`) | `MethodArgumentNotValidException` → `handleMethodArgumentNotValid` | 400 | `INVALID_INPUT` | ✅ MockMvc |
-| 잘못된 JSON | `HttpMessageNotReadableException` → `handleHttpMessageNotReadable` | 400 | `INVALID_INPUT` | ✅ MockMvc |
-| 필수 요청 본문 누락 | `HttpMessageNotReadableException` → `handleHttpMessageNotReadable` | 400 | `INVALID_INPUT` | ✅ MockMvc |
-| 경로 변수·파라미터 타입 오류 | `MethodArgumentTypeMismatchException` → `handleTypeMismatch` | 400 | `INVALID_INPUT` | ✅ MockMvc |
-| 필수 파라미터 누락 | `MissingServletRequestParameterException` → `handleMissingServletRequestParameter` | 400 | `INVALID_INPUT` | ✅ MockMvc |
-| 메서드 파라미터 검증 실패 (`@RequestParam @Min` 등) | `HandlerMethodValidationException` → `handleHandlerMethodValidationException` | 400 | `INVALID_INPUT` | ✅ MockMvc |
-| 서비스 계층 검증 실패 (`@Validated`) | `ConstraintViolationException` → `handle_constraint_violation` | 400 | `INVALID_INPUT` | ✅ MockMvc |
-| 존재하지 않는 상품·주문 | `BusinessException` → `handle_business_exception` | 404 | `PRODUCT_NOT_FOUND` 등 | ✅ MockMvc |
-| 업무 상태 충돌 | `BusinessException` → `handle_business_exception` | 409 | `ORDER_STATUS_CONFLICT` 등 | ✅ MockMvc |
-| 지원하지 않는 HTTP 메서드 | `HttpRequestMethodNotSupportedException` (상위 클래스) | 405 (`Allow` 헤더 유지) | `METHOD_NOT_ALLOWED` | ✅ MockMvc |
-| 지원하지 않는 Content-Type | `HttpMediaTypeNotSupportedException` (상위 클래스) | 415 | `UNSUPPORTED_MEDIA_TYPE` | ✅ MockMvc |
-| 없는 API 경로 | `NoResourceFoundException` (상위 클래스) | 404 | `RESOURCE_NOT_FOUND` | ✅ MockMvc·실제 서버 |
-| 지원하지 않는 Accept | `HttpMediaTypeNotAcceptableException` (상위 클래스) | 406 | `NOT_ACCEPTABLE` | ⬜ 미검증 |
-| 그 밖의 Spring MVC 표준 예외 | 상위 클래스 → `handleExceptionInternal` | 원래 상태 유지 | 400은 `INVALID_INPUT`, 5xx는 `INTERNAL_SERVER_ERROR`, 그 외는 HTTP 상태 이름 | ⬜ 미검증 |
-| 예상하지 못한 서버 오류 | `Exception` → `handle_unexpected_exception` | 500 | `INTERNAL_SERVER_ERROR` | ✅ MockMvc (로그 기록, 상세 미노출) |
-
-- 입력 오류 `message`는 `필드명: 검증 메시지` 형식이며, 여러 개면 쉼표로 이어 붙입니다. (예: `itemName: <검증 메시지>, quantity: <검증 메시지>`) 기본 검증 메시지는 서버 JVM 언어 설정을 따르므로, 고정 문구가 필요하면 DTO 어노테이션에 `message`를 지정합니다.
-- 500 응답은 일반 메시지만 반환하고, 원인과 스택 트레이스는 **서버 로그에만** 남깁니다. SQL·비밀번호·내부 클래스명은 응답에 나오지 않습니다.
-- CORS로 거부된 요청(403)은 예외 처리기를 거치지 않으므로 `code`/`message` 형식이 아닙니다.
-- 관리자 인증 실패(401)는 보안 필터 단계에서 끝나 `@RestControllerAdvice`를 거치지 않지만, `SecurityErrorResponseWriter`가 같은 `code`/`message` 형식으로 작성합니다.
-- `fieldErrors` 등 추가 필드는 사용하지 않습니다.
-
-오류 코드
-
-| 코드 | HTTP 상태 | 기본 메시지 | 확정 여부 |
-|---|---|---|---|
-| `INVALID_INPUT` | 400 | 요청 값이 올바르지 않습니다. | 확정 (팀 요청) |
-| `UNAUTHORIZED` | 401 | 관리자 인증에 실패했습니다. | 확정 (관리자 인증 요구사항) |
-| `PRODUCT_NOT_FOUND` | 404 | 상품을 찾을 수 없습니다. | 확정 (팀 정책 예시) |
-| `RESOURCE_NOT_FOUND` | 404 | 요청한 리소스를 찾을 수 없습니다. | 제안 (없는 URL용) |
-| `METHOD_NOT_ALLOWED` | 405 | 지원하지 않는 HTTP 메서드입니다. | 제안 |
-| `NOT_ACCEPTABLE` | 406 | 요청한 응답 형식을 지원하지 않습니다. | 제안 |
-| `UNSUPPORTED_MEDIA_TYPE` | 415 | 지원하지 않는 Content-Type 입니다. | 제안 |
-| `INTERNAL_SERVER_ERROR` | 500 | 서버 내부 오류가 발생했습니다. 잠시 후 다시 시도해 주세요. | 제안 |
-| `ORDER_NOT_FOUND` | 404 | 주문을 찾을 수 없습니다. | **제안 (팀 확정 전)** |
-| `ORDER_STATUS_CONFLICT` | 409 | 현재 주문 상태에서는 요청을 처리할 수 없습니다. | **제안 (팀 확정 전)** |
-
-### 7-4. CORS 설정
-
-구현 위치: `global/config/CorsConfig.java`, `global/config/CorsProperties.java`
-
-CORS 설정은 `CorsConfigurationSource` 빈 **하나**이고, Spring Security의 `CorsFilter`가 이를 사용합니다. (관리자 인증 도입 때 Spring MVC `CorsRegistry` 방식에서 옮김. 설정 값·환경변수는 그대로)
-필터 단계에서 처리하기 때문에 preflight는 토큰 검사보다 먼저 응답되고, 401 인증 실패 응답에도 허용 Origin의 CORS 헤더가 붙습니다.
-
-| 항목 | 개발 기본값 | 설정 변경 방법 |
-|---|---|---|
-| 허용 Origin | `http://localhost:5173`, `http://127.0.0.1:5173` | 환경변수 `CORS_ALLOWED_ORIGINS`(쉼표 구분)로 **목록 전체를 교체**. 기본값은 `application.properties`의 `app.cors.allowed-origins` |
-| 적용 경로 | `/api/**` | `CorsConfig` 코드 수정 |
-| 허용 메서드 | `GET`, `POST`, `PUT`, `DELETE`, `OPTIONS` | `CorsConfig` 코드 수정 |
-| 허용 요청 헤더 | `Content-Type`, `Authorization` (관리자 인증으로 `Authorization` 추가) | `CorsConfig` 코드 수정 |
-| 노출 응답 헤더 (`exposedHeaders`) | 없음 (토큰은 응답 본문으로 받으므로 불필요) | `CorsConfig` 코드 수정 |
-| credentials | 비활성화 (`Access-Control-Allow-Credentials` 미전송) | 쿠키 인증 도입 시 재검토 |
-| preflight 캐시 | 3600초 | `CorsConfig` 코드 수정 |
-| 와일드카드 `*` | 사용 불가 (`*` 포함 시 서버 기동 실패) | — |
-
-배포 주소 추가 예시 (PowerShell, 기본값을 대체하므로 개발 주소도 함께 적음)
+### 1. 저장소 받기
 
 ```powershell
-$env:CORS_ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,https://<배포주소>.vercel.app"
-.\gradlew.bat bootRun
+git clone --branch dev https://github.com/prgrms-be-devcourse/NBE14-16-1-team2.git
+cd NBE14-16-1-team2
 ```
 
-> ⚠️ **CORS는 인증·권한 검사가 아닙니다.** 브라우저가 다른 출처의 응답을 읽어도 되는지만 정하는 규칙이며, curl·Postman 같은 비브라우저 요청은 막지 않습니다. 관리자 API 보호는 [7-5. 관리자 인증](#7-5-관리자-인증)의 토큰 검사가 담당합니다.
-
-| 구분 | CORS 거부 | 관리자 인증 실패 |
-|---|---|---|
-| 판단 기준 | 요청의 `Origin`·메서드·요청 헤더가 허용 목록에 있는가 | `Authorization: Bearer {token}`이 서버가 발급한 유효 토큰인가 |
-| 처리 위치 | `CorsFilter` (먼저 실행) | 관리자 토큰 필터 → 인가 단계 (CORS 통과 후) |
-| 응답 | 403, 본문 `Invalid CORS request` (`code`/`message` 형식 아님), CORS 헤더 없음 | 401, `{"code":"UNAUTHORIZED",...}`, 허용 Origin이면 CORS 헤더 포함 |
-| 막는 대상 | 브라우저의 교차 출처 호출만 (curl 등은 막지 않음) | 모든 클라이언트 |
-
-### 7-5. 관리자 인증
-
-> 상태: 🟨 백엔드 구현·테스트 통과, 리뷰·머지 전 (`feature/admin-auth`). React 로그인 화면은 **미구현**입니다.
-> 구현 위치: `admin/` (로그인 API·설정·토큰 저장소), `global/security/` (보안 필터 체인)
-
-#### 로그인 API
-
-`POST /api/admin/login` · `Content-Type: application/json`
-
-```json
-{ "password": "admin" }
-```
-
-| 상황 | HTTP 상태 | 응답 본문 |
-|---|---|---|
-| 비밀번호 일치 | 200 | `{"token":"<43자 URL-safe 문자열>"}` (래퍼 없음, 비밀번호 미포함) |
-| `password` 누락·`null`·빈 문자열·공백만 | 400 | `{"code":"INVALID_INPUT","message":"password: 비밀번호를 입력해 주세요."}` |
-| `password`가 문자열이 아님 (숫자·boolean·배열·객체) | 400 | `{"code":"INVALID_INPUT","message":"요청 본문이 없거나 JSON 형식이 올바르지 않습니다."}` |
-| 잘못된 JSON·본문 없음 | 400 | 위와 같음 |
-| JSON이 아닌 Content-Type | 415 | `{"code":"UNSUPPORTED_MEDIA_TYPE",...}` (기존 정책) |
-| 비밀번호 불일치 | 401 | `{"code":"UNAUTHORIZED","message":"관리자 인증에 실패했습니다."}` |
-
-- 위 요청 예시는 **local 프로필의 기본 관리자 비밀번호 `admin`**을 사용합니다. `ADMIN_PASSWORD`를 설정했다면 해당 값으로 요청합니다.
-- 비밀번호는 입력 문자열 **그대로** 비교합니다. 앞뒤 공백 제거·대소문자 변환을 하지 않습니다. (공백만 있는 값은 입력 누락으로 400)
-- 숫자 `123`을 `"123"`으로 바꾸는 Jackson 기본 변환을 이 필드에서는 막았습니다.
-- 노션 명세 예시는 `success`/`data` 래퍼를 쓰지만, **팀 결정(래퍼 없이 실제 데이터 반환, [7-2](#7-2-공통-응답))을 유지**했습니다. → [14-2](#14-2-명세-보완-필요-사항)에 불일치 기록
-
-#### 보호 경로와 인증 제외
-
-| 경로 | 인증 | 비고 |
-|---|---|---|
-| `POST /api/admin/login` (정확히 이 경로·메서드) | 불필요 | `/api/admin/login/**`, `/api/admin/login/`, `GET /api/admin/login`은 제외 대상이 **아님** → 토큰 없으면 401 |
-| `/api/admin`, `/api/admin/**` (모든 메서드) | **필요** | 없는 관리자 경로도 토큰이 없으면 404가 아니라 401 |
-| CORS preflight (`OPTIONS` + `Origin` + `Access-Control-Request-Method`) | 불필요 | `CorsFilter`가 응답하고 끝내며 컨트롤러는 실행되지 않음. preflight가 아닌 일반 `OPTIONS`는 인증 필요 |
-| 그 밖의 경로 (`/api/products`, `/api/orders` 등 고객 API) | 불필요 | 기존 404·405·415 처리 그대로 |
-
-요청 헤더 형식: `Authorization: Bearer {token}`
-
-다음은 모두 **401 / `UNAUTHORIZED`** 이며 응답에 `WWW-Authenticate: Bearer` 헤더가 붙습니다.
-
-| 경우 | 예 |
-|---|---|
-| 헤더 없음 | — |
-| 토큰 없음 | `Bearer`, `Bearer ` |
-| 다른 인증 방식·형식 오류 | `Basic ...`, `Token ...`, 토큰만 단독, 공백 두 칸, 뒤 공백, `Authorization` 헤더 2개 |
-| 서버가 발급하지 않은 토큰 | 임의 문자열, 발급 토큰을 한 글자 바꾼 값 |
-| 만료된 토큰 | 발급 후 유효 시간이 지난 토큰 |
-
-- 토큰은 **헤더로만** 받습니다. URL·쿼리 파라미터(`?token=`)·요청 본문의 토큰은 무시합니다.
-- 인증 방식 이름 `Bearer`는 대소문자를 구분하지 않습니다(`bearer`도 허용, RFC 7235).
-- 인증을 통과한 뒤 발생한 업무 오류(400·404·409·500, 없는 경로 404, 405)는 **원래 상태 코드 그대로** 응답합니다. 401로 바뀌지 않습니다.
-
-#### 환경변수·설정
-
-| 설정 키 | 환경변수 | 필수 | 기본값 | 설명 |
-|---|---|---|---|---|
-| `app.admin.password` | `ADMIN_PASSWORD` | local 프로필: 선택 / 그 외: **필수** | local 프로필만 `admin` (개발 편의), 그 외 없음 | 관리자 비밀번호. local 외 프로필에서 없거나 빈 값(공백만 포함)이면 **서버 시작 실패** |
-| `app.admin.token-ttl` | `APP_ADMIN_TOKEN_TTL` | 선택 | `1h` | 토큰 유효 시간 (**팀 확정 전 임시값**). `30m`, `2h` 형식. 0 이하이면 시작 실패 |
-| `app.admin.max-active-tokens` | `APP_ADMIN_MAX_ACTIVE_TOKENS` | 선택 | `100` | 메모리에 보관할 유효 토큰 최대 수. 0 이하이면 시작 실패 |
-
-- **local 프로필(기본 실행)은 `ADMIN_PASSWORD`가 없으면 비밀번호 `admin`으로 로그인**합니다 (`application-local.properties`). 개발 편의용이므로 배포 환경에서는 local 프로필을 쓰지 말고 반드시 `ADMIN_PASSWORD`를 설정합니다.
-- 실제(배포용) 비밀번호는 코드·Git·README·프론트 `VITE_` 환경변수에 넣지 않습니다. 우회 비밀번호는 없습니다.
-- 비밀번호는 설정 객체 `toString`, 오류 메시지, 로그에 나오지 않습니다. (설정 오류 메시지는 값 없이 키 이름만 안내)
-- 테스트는 `src/test/resources/application-test.properties`의 **테스트 전용 값**을 씁니다.
-- Spring Boot 기본 사용자(`user`/생성 비밀번호 로그 출력)는 비활성화했습니다.
-
-#### 토큰 방식과 제한
-
-| 항목 | 내용 |
-|---|---|
-| 형식 | 불투명 토큰(opaque token). JWT 아님. `SecureRandom` 32바이트 → URL-safe Base64(패딩 없음, 43자). 비밀번호·고정 문자열에서 파생하지 않음 |
-| 검증 | 서버가 발급해 메모리에 보관 중이고 만료 전인 토큰만 허용. 저장소에는 토큰 원문 대신 SHA-256 해시 보관 |
-| 만료 | 발급 시각 + `token-ttl`. 만료 시각 **바로 전까지 유효**, 만료 시각부터 401. 시간은 Asia/Seoul `Clock` 빈 기준 (테스트에서 시계 이동으로 검증) |
-| 여러 로그인 | 새 로그인은 기존 토큰을 덮어쓰지 않음. 각 토큰이 자기 만료 시각까지 유효 |
-| 정리·상한 | 발급 시 만료 토큰 정리, 검증 시 만료 토큰 즉시 제거. `max-active-tokens`를 넘으면 **가장 먼저 만료될(오래된) 토큰부터 제거** |
-| 동시성 | `ConcurrentHashMap` + 발급 구간 동기화. 동시 로그인에서도 상한 유지 (테스트로 확인) |
-| 세션 | 서버 세션·쿠키를 만들지 않음 (`STATELESS`, `Set-Cookie` 없음 확인) |
-| 로그 | 토큰·`Authorization` 헤더·비밀번호를 로그에 남기지 않음 (테스트로 확인) |
-| 로그아웃 | 명세에 없어 **API 없음**. 프론트에서 토큰을 지우면 그 브라우저에서는 로그아웃이지만, 서버의 토큰은 만료 시각까지 유효 |
-
-⚠️ 메모리 저장소의 제한
-
-- **서버를 재시작하면 기존 토큰이 모두 무효**가 됩니다. 관리자는 다시 로그인해야 합니다.
-- 서버가 **여러 인스턴스**이면 인스턴스끼리 토큰을 공유하지 못합니다. 그때는 공유 토큰 저장소가 필요합니다.
-- 이번 범위에서는 Redis·DB 토큰 저장소·JWT·refresh token을 추가하지 않았습니다.
-
-#### CSRF·세션 설정 이유
-
-- **CSRF 보호는 비활성화**했습니다. CSRF는 브라우저가 쿠키·세션을 **자동으로** 붙이는 점을 악용하는 공격입니다. 이 API는 세션·쿠키 인증을 쓰지 않고, 프론트 코드가 **직접** 넣는 `Authorization` 헤더만 인증 수단이라, 다른 사이트가 사용자 몰래 인증된 요청을 만들 수 없습니다.
-- 앞으로 쿠키 기반 인증으로 바꾸면 CSRF 보호를 다시 켜야 합니다.
-- 폼 로그인·HTTP Basic·기본 로그인 화면·로그아웃 페이지는 사용하지 않습니다.
-
-#### 프론트 연동 예시 (React 화면은 미구현, 담당자 참고용)
-
-명세에 따라 토큰은 `sessionStorage`에 저장합니다. 브라우저 탭을 닫으면 사라집니다.
-
-```js
-// src/api/adminAuth.js (예시)
-const API_BASE_URL = 'http://localhost:8080'
-const TOKEN_KEY = 'adminToken'
-
-export async function login_admin(password) {
-  const response = await fetch(`${API_BASE_URL}/api/admin/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password }),           // 비밀번호는 요청에만 쓰고 저장하지 않음
-  })
-  if (!response.ok) {
-    const error = await response.json()          // { code, message }
-    throw new Error(error.message)
-  }
-  const { token } = await response.json()        // 래퍼 없이 { token }
-  sessionStorage.setItem(TOKEN_KEY, token)
-}
-
-// 관리자 API 호출에만 사용. 고객 API(/api/products, /api/orders)는 일반 fetch로 호출하고 토큰을 붙이지 않음
-export async function fetch_admin(path, options = {}) {
-  const token = sessionStorage.getItem(TOKEN_KEY)
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: { ...options.headers, Authorization: `Bearer ${token}` },
-  })
-  if (response.status === 401) {
-    sessionStorage.removeItem(TOKEN_KEY)         // 만료·무효 토큰 제거
-    window.location.assign('/admin/login')       // 로그인 다시 요청 (경로는 화면 구현 시 결정)
-    throw new Error('관리자 로그인이 필요합니다.')
-  }
-  return response
-}
-```
-
-| 규칙 | 설명 |
-|---|---|
-| 저장 | 로그인 성공 응답의 `token`만 `sessionStorage`에 저장. **비밀번호는 저장하지 않음** |
-| 전송 | `/api/admin/**` 호출에만 `Authorization: Bearer {token}` 추가. 고객 API에는 붙이지 않음 |
-| 401 처리 | 저장된 토큰을 지우고 로그인 화면으로 이동 |
-| 화면 숨김 ≠ 권한 | 토큰 유무로 관리자 메뉴를 숨기는 것은 사용자 편의일 뿐이고, 실제 권한 검사는 서버가 합니다 |
-| 보안 주의 | `sessionStorage`는 JavaScript로 읽을 수 있어 **XSS에 안전한 저장소가 아닙니다.** XSS가 생기면 토큰이 탈취될 수 있으므로 `dangerouslySetInnerHTML` 등 사용자 입력을 HTML로 넣는 코드를 피해야 합니다 |
-
----
-
-## 8. 실제 프로젝트 구조
-
-```
-.
-├── .github/
-│   └── pull_request_template.md
-├── backend/
-│   ├── build.gradle / settings.gradle
-│   ├── gradlew / gradlew.bat / gradle/wrapper/   # Gradle Wrapper 9.9.2
-│   ├── config/
-│   │   └── local-db.properties.example           # 실제 local-db.properties 는 Git 제외
-│   └── src/
-│       ├── main/java/com/cafe/beanorder/
-│       │   ├── BeanOrderApplication.java          # 시간대 Asia/Seoul 설정
-│       │   ├── product/                            # Product, Origin (엔티티만, API 없음)
-│       │   ├── order/                              # Order, OrderItem, OrderStatus (엔티티만, API 없음)
-│       │   ├── admin/                              # AdminLoginController, AdminAuthService, AdminTokenStore, AdminAuthProperties 등 (관리자 로그인·토큰)
-│       │   └── global/
-│       │       ├── config/                         # CorsConfig, CorsProperties, JpaAuditingConfig
-│       │       ├── error/                          # ErrorResponse, ErrorCode, BusinessException, GlobalExceptionHandler, DomainPreconditions
-│       │       └── security/                       # SecurityConfig, AdminTokenAuthenticationFilter, SecurityErrorResponseWriter
-│       ├── main/resources/
-│       │   ├── application.properties              # 기본 프로필 local, 포트 8080, CORS 허용 Origin, 관리자 인증 설정
-│       │   └── application-local.properties        # H2 파일 DB, ddl-auto=update
-│       └── test/
-│           ├── java/com/cafe/beanorder/
-│           │   ├── BeanOrderApplicationTests.java
-│           │   ├── product/ProductEntityTest.java  # 상품 저장·Auditing·논리 삭제·입력 조건
-│           │   ├── order/OrderEntityTest.java      # 주문·상세 관계, 스냅샷, 금액, FK 삭제 규칙
-│           │   ├── support/MutableTestClock.java   # 테스트용 시간 제어 Clock
-│           │   ├── admin/                          # 관리자 인증 통합·실서버·설정 실패·토큰 저장소 테스트
-│           │   └── global/
-│           │       ├── dbcheck/                    # 테스트 전용 엔티티·Repository·DB 연결 테스트
-│           │       ├── support/                    # 테스트 전용 컨트롤러 (공개·관리자, 운영 jar 미포함)
-│           │       ├── error/                      # 공통 응답·예외 처리 MockMvc 테스트 (보안 필터 포함)
-│           │       └── config/                     # CORS MockMvc 테스트 (보안 필터 포함)
-│           └── resources/application-test.properties  # H2 인메모리, ddl-auto=create-drop, 테스트 전용 관리자 비밀번호
-├── docs/
-│   └── images/erd.png                              # ERD 이미지
-├── frontend/
-│   ├── package.json / package-lock.json
-│   ├── vite.config.js                              # 개발 서버 포트 5173 고정
-│   └── src/
-│       ├── main.jsx / App.jsx                      # BrowserRouter, 라우트 정의
-│       ├── layouts/MainLayout.jsx                  # 공통 레이아웃·내비게이션
-│       └── pages/
-│           ├── CustomerPage.jsx                    # /customer
-│           ├── NotFoundPage.jsx                    # 404
-│           └── admin/
-│               ├── AdminProductsPage.jsx           # /admin/products
-│               └── AdminOrdersPage.jsx             # /admin/orders
-├── .gitignore
-└── README.md
-```
-
----
-
-## 9. 팀 구성 및 역할
-
-> 팀원 이름·GitHub 계정·역할 분담은 아직 이 문서에 확정되지 않았습니다. 확정 후 채워 주세요.
-
-| 이름 | GitHub | 백엔드 | 프론트엔드 |
-|---|---|---|---|
-| (미정) | (미정) | (미정) | (미정) |
-
----
-
-## 10. 협업 규칙
-
-### 브랜치 전략
-
-| 브랜치 | 용도 |
-|---|---|
-| `main` | 배포·제출 기준 |
-| `dev` | 개발 통합 브랜치, 모든 작업 PR의 대상 |
-| `feature/{작업명}` | 기능·설정 작업 (예: `feature/project-setup`) |
-
-- 작업 브랜치는 `dev`에서 만들고, `dev`로 PR을 엽니다.
-- 머지는 통합 담당자가 리뷰 후 진행합니다. force push는 하지 않습니다.
-- PR은 [.github/pull_request_template.md](.github/pull_request_template.md) 양식을 따릅니다.
-
-### 커밋 메시지
-
-`타입: 내용` 형식을 사용합니다.
-
-| 타입 | 용도 |
-|---|---|
-| `feat` | 기능 추가 |
-| `fix` | 버그 수정 |
-| `refactor` | 동작 변경 없는 코드 개선 |
-| `test` | 테스트 추가·수정 |
-| `docs` | 문서 |
-| `chore` | 빌드·설정·환경 |
-
-### 이름 규칙
-
-| 대상 | 규칙 | 예시 |
-|---|---|---|
-| 변수명, JSON 필드명 | camelCase | `deliveryDate`, `orderPrice` |
-| 직접 작성하는 함수·메서드 | snake_case | `calculate_delivery_date()` |
-| 클래스, React 컴포넌트 | PascalCase | `OrderService`, `AdminOrdersPage` |
-| DB 컬럼 | ERD의 snake_case | `delivery_date`, `is_deleted` |
-
-예외: React Hook(`useState` 등), 프레임워크 필수 메서드와 오버라이드(`main`, `toString` 등), Spring Data JPA 파생 쿼리 메서드(`findByEmail` 등)는 각 프레임워크 규칙을 따릅니다.
-
----
-
-## 11. 일정
-
-### WBS - 환경 세팅
-
-| 번호 | 구분 | 작업 | 담당 | 시작 | 종료 | 상태 | 산출물 |
-|---|---|---|---|---|---|---|---|
-| 미확인 | 환경 세팅 | Spring Boot 프로젝트 생성 및 DB 연결 | 미확인 | 11.26 ※ | 11.26 ※ | 완료 (PR #1 리뷰 후 `dev` 머지) | `backend/` |
-| 미확인 | 환경 세팅 | React 프로젝트 생성 및 라우팅 | 미확인 | 11.26 ※ | 11.26 ※ | 완료 (PR #1 리뷰 후 `dev` 머지) | `frontend/` |
-| 2.3 | 환경 세팅 | 공통 응답·예외 처리·CORS 설정 | D | 11.27 | 11.27 | 완료 (PR #2 `dev` 머지) | 공통 모듈 (`global/error`, `global/config`) |
-| 2.4 | 환경 세팅 | 공통 엔티티 구성 (Product, Order, OrderItem) | 미확인 | 미확인 | 미확인 | 완료 (PR #4 `dev` 머지) | `product`·`order` 엔티티, `JpaAuditingConfig` |
-| 미확인 | 관리자 | 관리자 로그인 API·관리자 API 토큰 검사 | 미확인 | 미확인 | 미확인 | 구현·테스트 통과, PR 전 (`feature/admin-auth`) | `admin/`, `global/security/` |
-
-※ WBS 번호·담당·계획 일정이 확인되지 않아 실제 작업일을 적었습니다.
-
-상세 일정은 팀 확정 후 추가합니다.
-
----
-
-## 12. 심화 과제
-
-기본 기능을 끝낸 뒤 시간 여유가 있으면 진행할 후보입니다. 진행 여부와 범위는 미정입니다.
-
-| 후보 | 내용 | 상태 |
-|---|---|---|
-| 상품 이미지 | `image_path`를 활용한 원두 이미지 등록·표시 | ⬜ 미정 |
-| 통계 | 관리자용 판매 통계 | ⬜ 미정 |
-| 배포 | 백엔드·프론트 외부 배포 | ⬜ 미정 |
-
----
-
-## 13. 실행·검증 방법
-
-### 필요 환경
-
-- **Java 21** — 설치돼 있지 않으면 첫 빌드 때 Gradle toolchain(foojay resolver)이 자동으로 내려받습니다.
-- **Node.js 22.22 이상** (react-router 8 요구 사항)
-
-### 백엔드 (Windows PowerShell)
+### 2. 백엔드 실행
 
 ```powershell
 cd backend
-Copy-Item config\local-db.properties.example config\local-db.properties   # 최초 1회, 비밀번호 수정
-.\gradlew.bat build     # 빌드 + 테스트 (test 프로필, H2 인메모리, 테스트 전용 관리자 비밀번호 사용)
-.\gradlew.bat bootRun   # local 프로필로 실행 (기본 프로필). 관리자 비밀번호는 admin
+# 최초 1회: 파일을 복사한 뒤 LOCAL_DB_PASSWORD 값을 설정합니다.
+Copy-Item config\local-db.properties.example config\local-db.properties
+.\gradlew.bat bootRun
 ```
 
-- **로컬 기본 관리자 비밀번호는 `admin`입니다.** local 프로필은 `ADMIN_PASSWORD`가 없으면 이 값을 사용합니다. 다른 값을 쓰려면 실행 전에 `$env:ADMIN_PASSWORD = "<원하는 값>"`을 설정합니다. 환경변수를 빈 값이나 공백만 있는 값으로 명시하면 설정 검증에 실패할 수 있습니다.
-- local 외 프로필에서 `ADMIN_PASSWORD`가 없거나 비어 있으면 `APPLICATION FAILED TO START`와 함께 `환경변수 ADMIN_PASSWORD 를 설정한 뒤 서버를 시작하세요.` 메시지가 나오고 실행이 중단됩니다.
+- 기본 API 주소: `http://localhost:8080`
+- 로컬 관리자 비밀번호: `admin` (`ADMIN_PASSWORD` 환경변수로 변경 가능)
+- H2 파일: `backend/data/bean-order.mv.db`. 처음 실행할 때 상품이 없으면 기본 상품 4개를 등록합니다.
+- `local-db.properties`가 이미 있다면 다시 복사하지 않습니다. 기존 H2 파일의 비밀번호와 설정값을 일치시켜야 합니다.
 
-관리자 로그인 확인 예시 (PowerShell, 서버 실행 중)
+### 3. 프론트엔드 실행
 
-```powershell
-$login = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/admin/login -ContentType 'application/json' -Body '{"password":"admin"}'
-Invoke-WebRequest -Uri http://localhost:8080/api/admin/orders -Headers @{ Authorization = "Bearer $($login.token)" }   # 관리자 API 미구현이라 현재는 404 (토큰 없으면 401)
-```
-
-| 항목 | 값 |
-|---|---|
-| 접속 주소 | http://localhost:8080 (API가 아직 없어 `/`는 404가 정상) |
-| H2 파일 위치 | `backend/data/bean-order.mv.db` (`backend` 폴더에서 실행 기준, Git 제외) |
-| DB 비밀번호 | `backend/config/local-db.properties`의 `LOCAL_DB_PASSWORD` (Git 제외). H2 파일 DB는 처음 만들 때의 비밀번호로 고정됩니다. |
-
-### 프론트엔드 (Windows PowerShell)
+새 터미널을 열고 저장소의 `frontend` 폴더에서 실행합니다.
 
 ```powershell
 cd frontend
-npm install
-npm run dev     # 개발 서버
-npm run build   # 프로덕션 빌드 (frontend/dist)
+npm.cmd ci
+# 최초 1회만 복사합니다. 기본 API 주소는 http://localhost:8080입니다.
+Copy-Item .env.example .env.local
+npm.cmd run dev
 ```
 
-| 경로 | 화면 |
+| 주소 | 화면 |
 |---|---|
-| http://localhost:5173/ | `/customer`로 이동 |
-| http://localhost:5173/customer | 고객 상품·주문 |
-| http://localhost:5173/admin/products | 관리자 상품 관리 |
-| http://localhost:5173/admin/orders | 관리자 주문 관리 |
-| 그 외 경로 | 404 안내 |
+| `http://localhost:5173/customer` | 고객 상품·주문 |
+| `http://localhost:5173/admin/login` | 관리자 로그인 |
+| `http://localhost:5173/admin/products` | 상품 관리 |
+| `http://localhost:5173/admin/orders` | 주문 검색·관리 |
+| `http://localhost:5173/admin/stats` | 통계 대시보드 |
 
-포트 5173은 `strictPort`로 고정되어 있어, 사용 중이면 다른 포트로 넘어가지 않고 실행이 실패합니다.
+`VITE_API_BASE_URL` 변경 후에는 프론트를 재시작합니다. 포트 충돌, macOS·Linux 명령, 인증·CORS 설정은 [개발 가이드](docs/development.md)를 참고하세요.
 
-### 환경 세팅 검증 결과 (2026-11-26, Windows 11)
+### 4. 검증
 
-| 항목 | 결과 |
+백엔드와 프론트 폴더에서 각각 실행합니다.
+
+```powershell
+# backend/
+.\gradlew.bat build
+```
+
+```powershell
+# frontend/
+npm.cmd run test
+npm.cmd run lint
+npm.cmd run build
+```
+
+백엔드는 테스트 전용 인메모리 DB를 사용합니다. 프론트 `test`는 알림 스트림·파서·이동 판단 등의 테스트입니다. 세부 검증 기록은 PR에 남깁니다.
+
+## 협업
+
+| 브랜치 | 용도 |
 |---|---|
-| `gradlew.bat clean build` | 성공 |
-| 테스트 (test 프로필, H2 인메모리) | 4개 통과 — 컨텍스트 로드, 인메모리 H2 연결, 테스트 엔티티 저장·조회, 시간대 Asia/Seoul |
-| local 프로필 실행 | 포트 8080 기동, `jdbc:h2:file:./data/bean-order` 연결 |
-| 검증용 엔티티 분리 | 앱 jar에 포함되지 않음, local DB에 `db_check` 테이블 없음 |
-| `npm run build` / `npm run lint` | 성공 |
-| 개발 서버 | 포트 5173 기동 |
-| 라우팅 | 직접 URL 진입, 메뉴 이동, `/` → `/customer`, `/admin`·임의 경로 404 확인 |
+| `dev` | 개발 통합 브랜치, 기능 PR의 대상 |
+| `feature/{작업명}` | 기능별 작업 브랜치 |
+| `main` | 배포·제출 기준 브랜치 |
 
-### 공통 모듈 검증 결과 (WBS 2.3, 2026-11-26)
+`dev`에서 작업 브랜치를 만들고, 작업 후 `dev` 대상으로 PR을 올립니다. 최신 `dev` 반영·충돌 해결·검증 후 팀 리뷰를 거쳐 머지합니다. 운영 배포에 실제로 연결된 브랜치는 Railway·Vercel 설정에서 별도로 확인합니다.
 
-테스트 전용 컨트롤러(`src/test/.../global/support`)와 MockMvc로 검증했습니다. 이 컨트롤러는 운영 jar에 포함되지 않습니다.
+커밋·이름 규칙은 [개발·협업 가이드](docs/development.md#협업-규칙), PR 작성은 [PR 템플릿](.github/pull_request_template.md)을 따릅니다.
 
-| 항목 | 결과 |
+## 문서
+
+| 문서 | 내용 |
 |---|---|
-| `gradlew.bat clean build` | 성공, 테스트 29개 통과 (기존 4개 + 공통 응답·예외 18개 + CORS 7개) |
-| 성공 응답 | DTO·목록이 `success`/`data` 없이 그대로 반환, 생성 201, 삭제 204·빈 본문 |
-| 입력 오류 | DTO 검증·잘못된 JSON·본문 누락·타입 오류·필수 파라미터 누락·파라미터 검증 실패 모두 400 `INVALID_INPUT` |
-| 업무 예외 | 404 `PRODUCT_NOT_FOUND`, 409 `ORDER_STATUS_CONFLICT` |
-| 예상하지 못한 예외 | 500 일반 메시지, 응답에 SQL·비밀번호·예외 클래스명 없음, 서버 로그에 원인 기록 |
-| 프레임워크 상태 보존 | 405(`Allow` 헤더 포함)·415·없는 경로 404 유지 |
-| CORS (MockMvc) | 허용 Origin 실제 요청·preflight 헤더 확인, 비허용 Origin·메서드·헤더는 403이고 허용 헤더 없음, credentials 헤더 없음 |
-| CORS (실제 서버) | `CORS_ALLOWED_ORIGINS`에 추가한 배포 주소 preflight 허용, 목록에서 빠진 Origin 403 |
-| 운영 jar | 테스트 컨트롤러 미포함 확인 |
-| 프론트·백엔드 연동 | **미확인** (브라우저에서 실제 API 호출은 하지 않음) |
-
-### 공통 엔티티 검증 결과 (WBS 2.4, 2026-11-26)
-
-test 프로필 H2 인메모리 DB와 `EntityManager`로 검증했습니다. 물리 삭제 규칙은 테스트 DB에서만 확인했습니다.
-
-| 항목 | 결과 |
-|---|---|
-| `gradlew.bat clean build` | 성공, 테스트 48개 통과 (기존 29개 + 상품 7개 + 주문 12개) |
-| 상품 저장·조회 | ID 자동 생성, 필드 재조회 일치, `origin` 문자열 저장, 신규 `isDeleted=false` |
-| Auditing | 생성 시 `createdAt`·`updatedAt` 기록, 수정 시 `updatedAt`만 갱신 (테스트용 `Clock`으로 1시간 이동, sleep 없음) |
-| 주문·상세 | `PERSIST` cascade로 상세 함께 저장, flush·clear 후 재조회, FK 연결, `status` 문자열 저장·기본 `ORDERED` |
-| 금액 | 항목 금액·총액 계산, `Integer.MAX_VALUE × 2`도 오버플로 없음 |
-| 스냅샷 | 상품 이름·가격 변경 후에도 상세의 `productName`·`orderPrice` 유지 |
-| 논리 삭제 | 상품 삭제 플래그 후에도 주문 상세의 상품 참조 유지 |
-| FK 삭제 규칙 | DB 메타데이터 `order_id`=CASCADE, `product_id`=RESTRICT. 주문 행 삭제 시 상세 함께 삭제, 상세가 참조하는 상품 삭제는 차단 |
-| 입력 조건 | 가격·수량 0·음수, 필수 값 누락 시 `INVALID_INPUT` |
-| JPQL | 엔티티 이름 `Order`로 조회 가능 |
-| local 프로필 실행 | `ddl-auto=update`로 세 테이블 생성, FK 삭제 규칙 동일 확인 (기존 데이터 삭제 없음) |
-
-### 관리자 인증 검증 결과 (`feature/admin-auth`, 2026-11-26, Windows 11)
-
-실제 Spring Security 필터 체인을 포함한 MockMvc(`springSecurity()`)와 실제 내장 Tomcat(RANDOM_PORT)으로 검증했습니다. 관리자 업무 API가 아직 없어 `src/test`에만 있는 테스트 컨트롤러(`/api/admin/test-support/items`)로 보호 동작을 확인했습니다.
-
-| 항목 | 결과 |
-|---|---|
-| `gradlew.bat test` | 성공, **테스트 87개 통과** (기존 48개 + 관리자 인증 39개). 기존 CORS·공통 예외 테스트도 보안 필터 포함으로 바꿔 통과 |
-| 로그인 성공 | 200, 43자 URL-safe `token`, `success`/`data`/`password` 없음, 응답에 비밀번호 문자열 없음 |
-| 비밀번호 불일치 | 대소문자 다름·앞뒤 공백·일부 누락 포함 401 `UNAUTHORIZED` |
-| 입력 오류 | 누락·`null`·빈 문자열·공백·탭/줄바꿈, 숫자·boolean·배열·객체·실수, 잘못된 JSON·`null` 본문·빈 본문 모두 400 `INVALID_INPUT`. `text/plain`은 415 유지 |
-| 잘못된 설정 시 시작 실패 | test 프로필에서 `app.admin.password`를 빈 값·공백으로 명시하거나 TTL `0s`·`-1m`, 최대 토큰 0을 지정하면 시작 실패. 오류 메시지·로그에 비밀번호 값 없음. local에서 `ADMIN_PASSWORD`를 생략하면 기본값 `admin`을 사용하므로 이 실패 조건에 해당하지 않음 |
-| 인증 없는 관리자 접근 | `/api/admin`, `/api/admin/`, 없는 관리자 경로, `GET /api/admin/login`, `POST /api/admin/login/extra`·`/api/admin/login/`, 일반 `OPTIONS` 모두 401. 컨트롤러 실행 0회 |
-| 잘못된 토큰·헤더 | 13가지 형식(빈 값, `Bearer`만, 공백 두 칸, `Basic`, 토큰 단독, 변조·미발급 토큰 등)과 헤더 2개 → 401. 쿼리·본문 토큰 무시 |
-| 유효 토큰 | 200 (`bearer` 소문자도 허용) |
-| 만료 경계 | 시계 이동: TTL−1ns 유효, TTL 정각 401, 시계를 되돌려도 만료 토큰 재사용 불가 |
-| 로그인 두 번 | 두 토큰 모두 유효, 서로 다름, 각자 만료 시각 적용 |
-| 고객 API | 토큰 없이·잘못된 토큰이 있어도 200. 없는 `/api/products`·`/api/orders` 404, 405 유지 |
-| 인증 후 업무 오류 | 400·404(`PRODUCT_NOT_FOUND`·`RESOURCE_NOT_FOUND`)·405·409·500 원래 상태 유지. 실제 서버에서 컨테이너 오류 처리(`sendError(409)`)도 409 유지 |
-| CORS | `Authorization` 포함 preflight 200(관리자 경로·로그인), 401 응답에 `Access-Control-Allow-Origin` 포함, 비허용 Origin은 유효 토큰이 있어도 403, 다른 미허용 헤더(`x-custom-header`)는 기존대로 403 |
-| 토큰 저장소 | 1000개 발급 중복 없음, 만료 정리, 상한 초과 시 오래된 토큰 제거, 8스레드 동시 발급에서 상한 유지 |
-| 보안 구성 | 토큰 필터가 필터 체인에 1번만 등록(빈 아님), 기본 사용자 없음, `Set-Cookie` 없음, 로그에 비밀번호·토큰·생성 비밀번호 출력 없음 |
-| 실행 jar (local 프로필, 인메모리 DB로 수동 확인) | `ADMIN_PASSWORD` 없이 실행 시 기본 비밀번호 `admin` 로그인 200, `1` 등 다른 값 401. 명시적 비밀번호 설정 실행 기록: 잘못된 비밀번호 401, 로그인 토큰 43자, 토큰 없는 `/api/admin/orders` 401 + CORS 헤더 + `WWW-Authenticate`, 토큰 있으면 404(API 미구현), preflight 200, `/api/products` 404, 로그에 비밀번호·토큰 없음 |
-| 프론트·백엔드 연동 | **미확인** (React 로그인 화면 미구현) |
-
----
-
-## 14. 남은 결정 사항
-
-### 14-1. 미확정 정책
-
-| 항목 | 현재 상태 |
-|---|---|
-| 관리자 인증 방식 | 비밀번호(`ADMIN_PASSWORD`) → 서버 메모리 불투명 Bearer 토큰으로 **구현** (리뷰 전). React 로그인 화면은 미구현 |
-| 관리자 토큰 유효 시간 | **미확정** (임시 1시간, `app.admin.token-ttl`로 변경 가능) |
-| 관리자 토큰 최대 보관 수와 초과 시 처리 | **미확정** (임시 100개, 초과 시 가장 오래된 토큰 제거) |
-| 관리자 로그아웃(서버 토큰 폐기) API | 명세에 없어 **미구현** (프론트에서 토큰 삭제만 가능) |
-| 로그인 실패 횟수 제한(무차별 대입 방지) | **미확정·미구현** |
-| 배포 환경의 `ADMIN_PASSWORD` 관리 방법·공유 채널 | **미확정** |
-| 여러 서버 인스턴스 운영 시 토큰 저장소 공유 | **미확정** (현재 단일 서버 메모리) |
-| 관리자의 주문 수정·전체 취소 가능 시점 | **미확정** |
-| 정확히 14:00:00에 접수한 주문의 배송 그룹 | **미확정** |
-| 주문 병합 시 주소 비교에 우편번호 포함 여부와 공백 정규화 | **미확정** |
-| 서버 중단으로 스케줄러 실행을 놓친 경우 처리 | **미확정** |
-| 팀원 역할 분담·세부 일정 | 이 문서에 미반영 |
-| 주문 오류 코드 (`ORDER_NOT_FOUND`, `ORDER_STATUS_CONFLICT`) | **제안 상태** (코드에 반영, 팀 확정 필요) |
-| 삭제된 상품을 주문 상세에 담는 것을 엔티티에서 막을지, 서비스에서 막을지 | **미확정** (현재 엔티티는 막지 않음) |
-| 주문 상태 전환 메서드 (취소·배송 시작·배송 완료) | **미구현** (전환 규칙 확정 후 추가) |
-| `status` DB 기본값·가격·수량 DB CHECK 제약 추가 여부 | **미확정** (현재 애플리케이션에서만 보장) |
-| WBS 2.4 담당·일정 | 미확인 |
-
-### 14-2. 명세 보완 필요 사항
-
-| 항목 | 현재 문서 내용 | 문제 | 제안 | 확정 여부 |
-|---|---|---|---|---|
-| 주문 생성 Method | `GET /api/orders` → 201 | `GET`은 조회용이라 주문 저장에 맞지 않고, 201과도 어긋남 | `POST /api/orders` + 201 | 미확정 (확인 필요) |
-| 장바구니 설명 | 주문 생성 항목에 장바구니 이동·프론트 state 보관 설명 | 화면 이동(React 라우팅)과 주문 생성 API가 한 항목에 섞여 있음 | 장바구니는 프론트 라우팅·state, API는 주문 저장만 담당 | 미확정 |
-| 상품 목록 조회 예시 | `userId`, `grade`, `attendanceItems` 등 출결 템플릿 예시 | 예시 전체가 카페 상품과 무관한 템플릿 잔존 | ERD 기준 상품 필드(`productId`, `productName`, `price`, `origin` 등)로 교체 | 미확정 |
-| 상품 상세·등록·수정·삭제 | 요청·응답 필드 표가 비어 있음 | 계약이 정해지지 않음 | ERD 기준 필드로 작성 | 미확정 |
-| 주문 6개 상세 예시 | `userId`, `name`, `grade`, `phoneNumber`, `birth` 등 | 예시 전체가 다른 서비스 템플릿이며 카페 주문 필드(`email`, `address`, `zipcode`, 주문 상품·수량)가 없음 | ERD 기준 주문 필드로 교체 | 미확정 |
-| 상세 Status 표 | 공통 200/400 틀 | 상단 성공 코드(201·204)와 불일치, 404·409 누락 | 성공 코드를 상단과 맞추고 400·404·409 오류 코드 명시 | 미확정 |
-| 삭제 플래그 이름 | 명세 `is_delete`, ERD `is_deleted` | 이름 불일치 | DB는 ERD `is_deleted`, JSON은 `isDeleted`로 통일 | 미확정 |
-| 주문 삭제 | `DELETE /api/admin/orders/{orderId}` → 204 | 실제 삭제인지 논리 삭제인지, 어떤 상태에서 허용되는지 불명. 주문 취소(`CANCELLED`)와 구분 필요하며, 실제 삭제 시 `order_item`도 CASCADE로 삭제됨 | 삭제 방식·허용 상태를 정하고 취소와 구분해 기술 | 확정 : cancelled와 구분하여 order_item 또한 cascade 삭제로 구현 |
-| 고객 이메일별 주문 조회 | 최신 API 목록에 없음 | 범위에서 제외한 것인지 누락인지 불명 | 팀 확인 | 미확정 |
-| 오류 코드 | 상품 예시 `PRODUCT_NOT_FOUND`만 있음 | 주문 관련 오류 코드 없음 | `ORDER_NOT_FOUND`(404), `ORDER_STATUS_CONFLICT`(409) | 미확정 (제안) |
-| 관리자 로그인 응답 형식 | 노션 예시는 `success`/`data` 래퍼 | 팀 결정(래퍼 없이 실제 데이터 반환)과 불일치 | 팀 결정 유지: 성공 `{"token":"..."}`, 실패 `{"code","message"}`. 노션 예시 수정 필요 | 코드는 팀 결정 기준으로 구현, 노션 수정은 미반영 |
-| 관리자 토큰 형식·유효 시간 | Bearer 토큰만 지정, JWT·만료 시간 언급 없음 | 토큰 방식·수명 불명 | 서버 메모리 불투명 토큰, 임시 1시간 ([7-5](#7-5-관리자-인증)) | 임시 (팀 확정 필요) |
+| [API 안내](docs/api.md) | 엔드포인트 표, 요청·응답, 주문 검색·페이지네이션, 인증·오류 |
+| [ERD·설계](docs/architecture.md) | 시스템 구조, 엔티티 관계, 스냅샷·삭제 규칙, 배송·통계 기준 |
+| [패키지 구조](docs/package-structure.md) | 상품·주문·인증·통계의 역할별 클래스 위치, 테스트 배치 기준 |
+| [개발·협업 가이드](docs/development.md) | 환경변수, 실행·검증, 배포, 브랜치·커밋·이름 규칙, 후속 논의 |
+| [실시간 주문 알림](docs/order-notifications.md) | SSE·Discord 설정, 비동기 처리, 재접속, 메모리 큐의 한계 |

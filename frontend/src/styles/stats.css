@@ -1,0 +1,241 @@
+/* 관리자 통계 화면: 기간 선택, 숫자 카드, 막대그래프, Top 3, 주문 상태 (표·배지는 product.css·order.css 공용 클래스 사용) */
+
+/* ===== 기간 선택 ===== */
+.stats-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.stats-period__range {
+  margin-bottom: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* ===== 숫자 카드 ===== */
+/* 넓은 화면 4칸, 중간 2칸(2×2), 좁은 화면 1칸 */
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+@media (max-width: 1100px) {
+  .stats-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .stats-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.stat-card__label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-ui);
+}
+
+.stat-card__value {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-heading);
+  letter-spacing: var(--letter-spacing-tight);
+}
+
+.stat-card__description {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* ===== 구역 ===== */
+.stats-section {
+  margin-bottom: var(--space-6);
+}
+
+.stats-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.stats-section__title {
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-lg);
+}
+
+.stats-section__header .stats-section__title {
+  margin-bottom: 0;
+}
+
+.stats-section__note {
+  margin-top: var(--space-2);
+  margin-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* Top 3 와 주문 상태를 나란히 (좁은 화면에서는 위아래) */
+.stats-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (max-width: 900px) {
+  .stats-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ===== 막대그래프 ===== */
+.bar-chart {
+  margin: 0;
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.bar-chart__plot {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 200px;
+}
+
+.bar-chart__column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bar-chart__track {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+.bar-chart__bar {
+  width: 100%;
+  min-height: 2px;
+  background: var(--color-primary);
+}
+
+.bar-chart__column:hover .bar-chart__bar {
+  background: var(--color-accent);
+}
+
+.bar-chart__bar--empty {
+  min-height: 0;
+}
+
+/* 일별 막대는 날짜 칸 가운데에 배치하고, 7일 조회에서도 지나치게 넓어지지 않게 한다. */
+[aria-labelledby="daily-sales-title"] .bar-chart__track {
+  justify-content: center;
+}
+
+[aria-labelledby="daily-sales-title"] .bar-chart__bar {
+  width: 60%;
+  max-width: 32px;
+}
+
+/* 막대가 좁아도 날짜가 잘리지 않도록 글자는 막대 폭을 넘어 가운데로 넘친다 (labelEvery로 간격을 둔다) */
+.bar-chart__label {
+  align-self: center;
+  height: 1.6em;
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+/* ===== Top 3 ===== */
+.stats-top .admin-table {
+  min-width: 0;
+}
+
+.stats-top__rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--color-border-strong);
+  font-weight: var(--font-weight-heading);
+}
+
+.stats-top__origin {
+  margin-left: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.stats-top__badge {
+  margin-left: var(--space-2);
+}
+
+/* ===== 주문 상태 ===== */
+.stats-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.stats-status__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stats-status__count {
+  font-weight: var(--font-weight-heading);
+}
+
+/* 배송 중·배송 완료 배지 색 (통계 화면 안에서만. 주문 화면 배지는 order.css) */
+.stats-status .status-badge--shipping {
+  border-color: var(--color-primary);
+  background: var(--color-surface-strong);
+}
+
+.stats-status .status-badge--delivered {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+/* ===== 연도 선택 ===== */
+.stats-year {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stats-year__label {
+  min-width: 4em;
+  font-weight: var(--font-weight-ui);
+  text-align: center;
+}

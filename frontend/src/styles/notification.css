@@ -1,0 +1,125 @@
+/*
+ * 관리자 실시간 주문 알림 팝업
+ * 공통 기준값(tokens.css)만 사용한다.
+ * 모달 배경(z-index 50)보다 위에 둔다. 아래에 두면 팝업을 누른 클릭이 모달 배경에 닿아
+ * 작성 중인 수정 창이 닫히기 때문이다. (모달이 열려 있으면 "주문 확인"은 이동하지 않고 안내만 한다)
+ */
+.order-toasts {
+  position: fixed;
+  right: var(--page-gutter);
+  bottom: var(--page-gutter);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(360px, calc(100vw - var(--page-gutter) * 2));
+  font-family: var(--font-family);
+}
+
+.order-toast {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-overlay);
+}
+
+.order-toast--info {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-left-color: var(--color-border-strong);
+  background: var(--color-surface-strong);
+}
+
+.order-toast__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.order-toast__title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-heading);
+  line-height: var(--line-height-tight);
+}
+
+.order-toast__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-ui);
+}
+
+.order-toast__meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+.order-toast__badge {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-ui);
+}
+
+.order-toast__badge--merged {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.order-toast__hint {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-ui);
+}
+
+.order-toast__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.order-toast__close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  font-size: var(--font-size-lg);
+}
+
+@media (max-width: 640px) {
+  .order-toasts {
+    left: var(--page-gutter);
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .order-toast {
+    animation: order-toast-in 160ms ease-out;
+  }
+}
+
+@keyframes order-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

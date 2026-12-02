@@ -15,7 +15,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
-import com.cafe.beanorder.admin.AdminTokenStore;
+import com.cafe.beanorder.admin.token.AdminTokenStore;
 import com.cafe.beanorder.global.error.ErrorCode;
 
 /**
@@ -34,6 +34,9 @@ import com.cafe.beanorder.global.error.ErrorCode;
  *       컨테이너 오류 처리(ERROR dispatch)로 넘어가는 경우도 /error 경로로 가고 인증 정보가 요청 속성으로 유지돼
  *       원래 상태가 유지된다(AdminAuthServerTest 로 확인). ERROR dispatch 허용은 오류 페이지 경로가 바뀌어도
  *       오류 응답이 401 로 덮이지 않게 하는 방어 설정이며, 보호 경로의 최초 요청은 REQUEST 단계에서 검사된다.</li>
+ *   <li>ASYNC dispatch 도 같은 이유로 허용한다. SSE(SseEmitter) 연결이 끝날 때 생기는 비동기 dispatch 는
+ *       이미 REQUEST 단계에서 토큰 검사를 통과한 요청의 후속 처리라 다시 인가하지 않는다.
+ *       (관리자 SSE 의 토큰 만료는 AdminNotificationSseService 가 heartbeat 마다 확인해 연결을 닫는다)</li>
  * </ul>
  */
 @Configuration
@@ -61,7 +64,7 @@ public class SecurityConfig {
 			.exceptionHandling(exception -> exception.authenticationEntryPoint(authenticationEntryPoint))
 			.addFilterBefore(new AdminTokenAuthenticationFilter(adminTokenStore), AnonymousAuthenticationFilter.class)
 			.authorizeHttpRequests(authorize -> authorize
-				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+				.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
 				.requestMatchers(HttpMethod.POST, ADMIN_LOGIN_PATH).permitAll()
 				.requestMatchers("/api/admin", "/api/admin/**").hasRole(AdminTokenAuthenticationFilter.ADMIN_ROLE)
 				.anyRequest().permitAll());
