@@ -1,6 +1,8 @@
 package com.cafe.beanorder.order.entity;
 
 import com.cafe.beanorder.product.entity.Product;
+import com.cafe.beanorder.global.error.BusinessException;
+import com.cafe.beanorder.global.error.ErrorCode;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -8,7 +10,6 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-import static com.cafe.beanorder.global.error.DomainPreconditions.require_positive;
 import static com.cafe.beanorder.global.error.DomainPreconditions.require_value;
 
 /**
@@ -25,6 +26,8 @@ import static com.cafe.beanorder.global.error.DomainPreconditions.require_value;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OrderItem {
+
+	public static final int MAX_QUANTITY = 999;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -53,7 +56,7 @@ public class OrderItem {
 	private OrderItem(Order order, Product product, int quantity) {
 		this.order = require_value(order, "order");
 		this.product = require_value(product, "product");
-		this.quantity = require_positive(quantity, "quantity");
+		this.quantity = validate_quantity(quantity);
 		this.productName = product.getProductName();
 		this.orderPrice = product.getPrice();
 	}
@@ -69,8 +72,17 @@ public class OrderItem {
 	}
 
     	/** 관리자 주문 수정에서 수량만 바꾼다. 주문 당시 상품명·단가 스냅샷은 그대로 둔다. */
-	void change_quantity(int quantity) {
-		this.quantity = require_positive(quantity, "quantity");
+	void change_quantity(long quantity) {
+		this.quantity = validate_quantity(quantity);
+	}
+
+	/** 중복 상품과 기존 주문을 합산할 때도 long으로 검사해 정수 오버플로를 방지한다. */
+	public static int validate_quantity(long quantity) {
+		if (quantity < 1 || quantity > MAX_QUANTITY) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT,
+					"상품별 주문 수량은 기존 주문과 합산하여 1개 이상 999개 이하여야 합니다.");
+		}
+		return (int) quantity;
 	}
 
 	/** 주문 병합: 다른 주문의 상세를 옮길 때 주문 당시 상품명·단가를 그대로 복사한다. */

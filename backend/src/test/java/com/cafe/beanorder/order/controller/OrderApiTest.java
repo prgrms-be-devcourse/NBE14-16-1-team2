@@ -184,6 +184,38 @@ class OrderApiTest {
 			.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 	}
 
+	@Test
+	void accepts_999_but_rejects_1000_and_max_integer_quantity() throws Exception {
+		post_order("limit@test.com", "서울", items(colombiaId, 999))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.items[0].quantity").value(999));
+		for (int quantity : new int[] {1000, Integer.MAX_VALUE}) {
+			post_order("invalid@test.com", "서울", items(colombiaId, quantity))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		}
+		assertThat(order_count()).isEqualTo(1);
+	}
+
+	@Test
+	void duplicate_product_rows_cannot_bypass_quantity_limit() throws Exception {
+		post_order("duplicate@test.com", "서울", items(colombiaId, 999) + "," + items(colombiaId, 1))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("999")));
+		assertThat(order_count()).isZero();
+	}
+
+	@Test
+	void existing_order_cannot_exceed_999_after_merge() throws Exception {
+		Long orderId = order_id_of(post_order("merge-limit@test.com", "서울", items(colombiaId, 999))
+			.andExpect(status().isCreated()));
+		post_order("merge-limit@test.com", "서울", items(colombiaId, 1))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		assertThat(entityManager.find(Order.class, orderId).getOrderItems().getFirst().getQuantity())
+			.isEqualTo(999);
+	}
+
 	// ===== 도우미 =====
 
 	private ResultActions post_order(String email, String address, String itemsJson) throws Exception {

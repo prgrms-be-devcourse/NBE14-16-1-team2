@@ -7,6 +7,7 @@ import com.cafe.beanorder.order.dto.response.OrderPageResponse;
 import com.cafe.beanorder.order.dto.response.OrderResponse;
 import com.cafe.beanorder.order.dto.response.OrderStatusResponse;
 import com.cafe.beanorder.order.entity.Order;
+import com.cafe.beanorder.order.entity.OrderItem;
 import com.cafe.beanorder.order.entity.OrderStatus;
 import com.cafe.beanorder.order.repository.OrderRepository;
 
@@ -76,7 +77,8 @@ public class AdminOrderService {
         // 같은 상품이 여러 줄로 오면 수량을 합쳐 1줄로 만든다 (보낸 순서 유지)
         Map<Long, Integer> quantityByProductId = new LinkedHashMap<>();
         for (OrderItemRequest item : request.items()) {
-            quantityByProductId.merge(item.productId(), item.quantity(), Integer::sum);
+            quantityByProductId.merge(item.productId(), OrderItem.validate_quantity(item.quantity()),
+                    (existing, added) -> OrderItem.validate_quantity((long) existing + added));
         }
 
         // 상품을 먼저 모두 찾아 둔다. 없거나 삭제된 상품이면 404
