@@ -7,6 +7,7 @@ import { create_order } from '../api/customerApi.js'
 import CartPanel from '../components/order/CartPanel.jsx'
 import CustomerOrderForm from '../components/order/CustomerOrderForm.jsx'
 import OrderResult from '../components/order/OrderResult.jsx'
+import { maxOrderQuantity } from '../components/order/orderQuantity.js'
 
 /**
  * 고객 화면 (/customer): 원두 상품 목록 · 장바구니 · 주문
@@ -29,7 +30,9 @@ function CustomerPage() {
       if (isInCart) {
         // 새 배열이 다음 state가 됨
         return prevItems.map((item) =>
-          item.productId === product.productId ? { ...item, quantity: item.quantity + 1 } : item,
+          item.productId === product.productId
+            ? { ...item, quantity: Math.min(maxOrderQuantity, item.quantity + 1) }
+            : item,
         )
       }
 
@@ -48,7 +51,9 @@ function CustomerPage() {
 
   function handle_increase(productId) {
     setCartItems((prevItems) =>
-      prevItems.map((item) => (item.productId === productId ? { ...item, quantity: item.quantity + 1 } : item)),
+      prevItems.map((item) =>
+        item.productId === productId ? { ...item, quantity: Math.min(maxOrderQuantity, item.quantity + 1) } : item,
+      ),
     )
   }
 

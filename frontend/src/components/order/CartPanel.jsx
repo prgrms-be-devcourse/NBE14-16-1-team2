@@ -1,6 +1,7 @@
 // TODO(Step 4): 공통 Button, 가격 포맷 함수 import
 import {Button, EmptyState} from '../common/index.js'
 import { format_price } from '../../api/productApi.js'
+import { maxOrderQuantity } from './orderQuantity.js'
 
 /**
  * 장바구니 (Figma "Cart 2")
@@ -31,6 +32,8 @@ function CartPanel( { cartItems, onIncrease, onDecrease, onRemove} ) {
         장바구니 <span className="cart-panel__count">({totalQuantity}개)</span>
       </h2>
 
+      <p>상품별 최대 {maxOrderQuantity}개까지 주문할 수 있습니다.</p>
+
       <ul className="cart-panel__list">
         {cartItems.map((item) => (
           <li key={item.productId} className="cart-item">
@@ -51,6 +54,7 @@ function CartPanel( { cartItems, onIncrease, onDecrease, onRemove} ) {
               <Button
                 variant="secondary"
                 onClick={() => onIncrease(item.productId)}
+                disabled={item.quantity >= maxOrderQuantity}
                 aria-label={`${item.productName} 수량 늘리기`}
               >
                 +

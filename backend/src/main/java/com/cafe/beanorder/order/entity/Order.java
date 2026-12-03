@@ -146,7 +146,7 @@ public class Order {
 		for (OrderItem source : other.orderItems) {
 			OrderItem sameItem = find_item_by_product(source.getProduct().getId());
 			if (sameItem != null) {
-				sameItem.change_quantity(sameItem.getQuantity() + source.getQuantity());
+				sameItem.change_quantity((long) sameItem.getQuantity() + source.getQuantity());
 			} else {
 				orderItems.add(OrderItem.copy_of(this, source));
 			}

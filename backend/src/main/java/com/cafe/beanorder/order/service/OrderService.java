@@ -71,7 +71,8 @@ public class OrderService {
         Map<Long, Integer> quantities = new LinkedHashMap<>();
 
         for (OrderItemRequest item : items){
-            quantities.merge(item.productId(), item.quantity(), Integer::sum);
+            quantities.merge(item.productId(), OrderItem.validate_quantity(item.quantity()),
+                    (existing, added) -> OrderItem.validate_quantity((long) existing + added));
         }
 
         List<OrderItemRequest> result = new ArrayList<>();

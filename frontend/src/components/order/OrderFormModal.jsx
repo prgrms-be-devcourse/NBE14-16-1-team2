@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Button, InputField, Modal, SelectField } from '../common/index.js'
 import { format_price, get_products } from '../../api/productApi.js'
+import { maxOrderQuantity } from './orderQuantity.js'
 
 const orderFormId = 'order-form'
 const addressMaxLength = 255
 const zipcodeMaxLength = 10
-const quantityMaxValue = 2147483647 // 서버 int 최댓값
 
 let nextRowKey = 0
 function new_row(productId = '', quantity = '1') {
@@ -49,8 +49,8 @@ function validate_form(formValues) {
     const quantityText = row.quantity.trim()
     if (!/^\d+$/.test(quantityText) || Number(quantityText) < 1) {
       errors[`quantity-${row.rowKey}`] = '수량은 1 이상의 정수로 입력해 주세요.'
-    } else if (Number(quantityText) > quantityMaxValue) {
-      errors[`quantity-${row.rowKey}`] = '수량이 너무 큽니다.'
+    } else if (Number(quantityText) > maxOrderQuantity) {
+      errors[`quantity-${row.rowKey}`] = `상품별 수량은 ${maxOrderQuantity}개 이하여야 합니다.`
     }
   })
   return errors
