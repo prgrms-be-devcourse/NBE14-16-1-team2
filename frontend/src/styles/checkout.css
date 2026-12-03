@@ -113,6 +113,14 @@
 }
 
 .cart-item__quantity-value {
+  width: 64px;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
   min-width: 2ch;
   font-weight: var(--font-weight-ui);
   text-align: center;

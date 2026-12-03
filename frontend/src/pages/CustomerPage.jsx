@@ -74,6 +74,26 @@ function CustomerPage() {
     }))
   }
 
+  function handle_quantity_change(productId, quantity) {
+    if (!Number.isFinite(quantity) || quantity > maxOrderQuantity) {
+      setCart((previous) => ({
+        ...previous,
+        warningProductId: productId,
+        items: previous.items.map((item) =>
+          item.productId === productId ? { ...item, quantity: maxOrderQuantity } : item,
+        ),
+      }))
+      return
+    }
+    if (!Number.isInteger(quantity) || quantity < 1) return
+    setCart((previous) => ({
+      warningProductId: previous.warningProductId === productId ? null : previous.warningProductId,
+      items: previous.items.map((item) =>
+        item.productId === productId ? { ...item, quantity } : item,
+      ),
+    }))
+  }
+
   // 한 줄 삭제하기
   function handle_remove(productId) {
     setCart((previous) => ({
@@ -148,6 +168,7 @@ function CustomerPage() {
           <CartPanel
             cartItems={cartItems}
             warningProductId={cart.warningProductId}
+            onQuantityChange={handle_quantity_change}
             onIncrease={handle_increase}
             onDecrease={handle_decrease}
             onRemove={handle_remove}

@@ -2,6 +2,41 @@
 import {Button, EmptyState} from '../common/index.js'
 import { format_price } from '../../api/productApi.js'
 import { maxOrderQuantity } from './orderQuantity.js'
+import { useState } from 'react'
+
+function QuantityInput({ item, onQuantityChange, hasWarning }) {
+  const [draft, setDraft] = useState(null)
+  const warningId = `quantity-warning-${item.productId}`
+
+  return (
+    <input
+      className="cart-item__quantity-value"
+      type="text"
+      inputMode="numeric"
+      aria-label={`${item.productName} 수량`}
+      aria-describedby={hasWarning ? warningId : undefined}
+      value={draft ?? item.quantity}
+      onChange={(event) => {
+        const value = event.target.value
+        if (!/^\d*$/.test(value)) return
+        // 입력 중에는 비워 둘 수 있지만 실제 주문 수량은 마지막 유효값을 유지한다.
+        if (value === '' || Number(value) === 0) {
+          setDraft(value)
+          return
+        }
+        setDraft(null)
+        onQuantityChange(item.productId, Number(value))
+      }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          event.currentTarget.blur()
+        }
+      }}
+    />
+  )
+}
 
 /**
  * 장바구니 (Figma "Cart 2")
@@ -11,7 +46,7 @@ import { maxOrderQuantity } from './orderQuantity.js'
  *  - onDecrease(productId): 수량 -1 (1 아래로는 안 내려감)
  *  - onRemove(productId): 줄 삭제
  */
-function CartPanel( { cartItems, warningProductId, onIncrease, onDecrease, onRemove} ) {
+function CartPanel( { cartItems, warningProductId, onIncrease, onDecrease, onRemove, onQuantityChange} ) {
   // 렌더링할 때마다 cartItems에서 다시 계산함
   const totalQuantity = cartItems.reduce((sum, item) => sum + item.quantity, 0)
   const totalPrice = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -46,9 +81,11 @@ function CartPanel( { cartItems, warningProductId, onIncrease, onDecrease, onRem
               >
                 −
               </Button>
-              <span className="cart-item__quantity-value" aria-label={`${item.productName} 수량`}>
-                {item.quantity}
-              </span>
+              <QuantityInput
+                item={item}
+                onQuantityChange={onQuantityChange}
+                hasWarning={warningProductId === item.productId}
+              />
               <Button
                 variant="secondary"
                 onClick={() => onIncrease(item.productId)}
@@ -59,7 +96,7 @@ function CartPanel( { cartItems, warningProductId, onIncrease, onDecrease, onRem
             </div>
 
             {warningProductId === item.productId && (
-              <p className="cart-item__warning" role="alert">
+              <p id={`quantity-warning-${item.productId}`} className="cart-item__warning" role="alert">
                 ⚠ 상품별 최대 {maxOrderQuantity}개까지 담을 수 있습니다.
               </p>
             )}
