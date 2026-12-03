@@ -11,7 +11,7 @@ import { maxOrderQuantity } from './orderQuantity.js'
  *  - onDecrease(productId): 수량 -1 (1 아래로는 안 내려감)
  *  - onRemove(productId): 줄 삭제
  */
-function CartPanel( { cartItems, onIncrease, onDecrease, onRemove} ) {
+function CartPanel( { cartItems, warningProductId, onIncrease, onDecrease, onRemove} ) {
   // 렌더링할 때마다 cartItems에서 다시 계산함
   const totalQuantity = cartItems.reduce((sum, item) => sum + item.quantity, 0)
   const totalPrice = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -31,8 +31,6 @@ function CartPanel( { cartItems, onIncrease, onDecrease, onRemove} ) {
       <h2 id="cart-title" className="cart-panel__title">
         장바구니 <span className="cart-panel__count">({totalQuantity}개)</span>
       </h2>
-
-      <p>상품별 최대 {maxOrderQuantity}개까지 주문할 수 있습니다.</p>
 
       <ul className="cart-panel__list">
         {cartItems.map((item) => (
@@ -54,12 +52,17 @@ function CartPanel( { cartItems, onIncrease, onDecrease, onRemove} ) {
               <Button
                 variant="secondary"
                 onClick={() => onIncrease(item.productId)}
-                disabled={item.quantity >= maxOrderQuantity}
                 aria-label={`${item.productName} 수량 늘리기`}
               >
                 +
               </Button>
             </div>
+
+            {warningProductId === item.productId && (
+              <p className="cart-item__warning" role="alert">
+                ⚠ 상품별 최대 {maxOrderQuantity}개까지 담을 수 있습니다.
+              </p>
+            )}
 
             <p className="cart-item__price">{format_price(item.price * item.quantity)}</p>
 

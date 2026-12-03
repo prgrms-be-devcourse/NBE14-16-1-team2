@@ -18,26 +18,31 @@ import { maxOrderQuantity } from '../components/order/orderQuantity.js'
 function CustomerPage() {
   const { products, isLoading, loadError, reload } = useProductList(get_products)
 
-  const [cartItems, setCartItems] = useState([])
+  const [cart, setCart] = useState({ items: [], warningProductId: null })
+  const cartItems = cart.items
   const [orderResult, setOrderResult] = useState(null) // 마지막 주문 응답 (없으면 null)
 
   // 담기 - 이미 있으면 수량 +1, 없으면 새 줄 추가
   function handle_add_to_cart(product) {
-    setCartItems((prevItems) => {
+    setCart((previous) => {
+      const prevItems = previous.items
       // 함수형 업데이트 : react가 넘겨주는 가장 최신 배열 prevItems로 계산
       const isInCart = prevItems.some((item) => item.productId === product.productId)
 
       if (isInCart) {
+        if (prevItems.find((item) => item.productId === product.productId).quantity >= maxOrderQuantity) {
+          return { ...previous, warningProductId: product.productId }
+        }
         // 새 배열이 다음 state가 됨
-        return prevItems.map((item) =>
+        return { ...previous, items: prevItems.map((item) =>
           item.productId === product.productId
             ? { ...item, quantity: Math.min(maxOrderQuantity, item.quantity + 1) }
             : item,
-        )
+        ) }
       }
 
       // 처음 담는 상품의 경우
-      return [
+      return { ...previous, items: [
         ...prevItems,
         {
           productId: product.productId,
@@ -45,29 +50,36 @@ function CustomerPage() {
           price: product.price,
           quantity: 1,
         },
-      ]
+      ] }
     })
   }
 
   function handle_increase(productId) {
-    setCartItems((prevItems) =>
-      prevItems.map((item) =>
+    setCart((previous) => {
+      if (previous.items.find((item) => item.productId === productId)?.quantity >= maxOrderQuantity) {
+        return { ...previous, warningProductId: productId }
+      }
+      return { ...previous, items: previous.items.map((item) =>
         item.productId === productId ? { ...item, quantity: Math.min(maxOrderQuantity, item.quantity + 1) } : item,
-      ),
-    )
+      ) }
+    })
   }
 
   function handle_decrease(productId) {
-    setCartItems((prevItems) =>
-      prevItems.map((item) =>
+    setCart((previous) => ({
+      warningProductId: previous.warningProductId === productId ? null : previous.warningProductId,
+      items: previous.items.map((item) =>
         item.productId === productId ? { ...item, quantity: Math.max(1, item.quantity - 1) } : item,
       ),
-    )
+    }))
   }
 
   // 한 줄 삭제하기
   function handle_remove(productId) {
-    setCartItems((prevItems) => prevItems.filter((item) => item.productId !== productId))
+    setCart((previous) => ({
+      warningProductId: previous.warningProductId === productId ? null : previous.warningProductId,
+      items: previous.items.filter((item) => item.productId !== productId),
+    }))
   }
 
   // 주문 제출: 폼 값 + 장바구니를 합쳐서 POST /api/orders
@@ -89,7 +101,7 @@ function CustomerPage() {
       throw error
     }
     setOrderResult(createdOrder)
-    setCartItems([]) // 주문이 끝났으니 장바구니를 비운다
+    setCart({ items: [], warningProductId: null }) // 주문이 끝났으니 장바구니를 비운다
   }
 
   function render_content() {
@@ -135,6 +147,7 @@ function CustomerPage() {
           {orderResult && <OrderResult order={orderResult} onClose={() => setOrderResult(null)} />}
           <CartPanel
             cartItems={cartItems}
+            warningProductId={cart.warningProductId}
             onIncrease={handle_increase}
             onDecrease={handle_decrease}
             onRemove={handle_remove}

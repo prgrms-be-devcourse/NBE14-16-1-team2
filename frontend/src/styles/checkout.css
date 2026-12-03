@@ -123,6 +123,13 @@
   justify-self: end;
 }
 
+.cart-item__warning {
+  grid-column: 1 / -1;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
 .cart-panel__total,
 .order-result__total {
   display: flex;
